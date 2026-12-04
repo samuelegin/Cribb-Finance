@@ -60,8 +60,8 @@ function Nav() {
     <header className="fixed inset-x-0 top-0 z-50 border-b border-obsidian/10 bg-white" style={{ paddingTop: 'env(safe-area-inset-top)' }}>
       <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-5 md:px-8">
         <a href="#" className="flex items-center gap-2.5"><Logo /><span className="display text-2xl">Cribb</span></a>
-        <ul className="ml-auto mr-8 hidden items-center gap-8 md:flex">
-          {NAV.map(n => <li key={n[0]}><a href={n[1]} className="text-[15px] font-medium text-slate transition hover:text-obsidian">{n[0]}</a></li>)}
+        <ul className="ml-auto mr-6 hidden items-center gap-6 md:flex">
+          {NAV.map(n => <li key={n[0]}><a href={n[1]} className="text-[13px] font-medium text-slate transition hover:text-obsidian">{n[0]}</a></li>)}
         </ul>
         <div className="flex items-center gap-3">
           <CTA className="!py-2 text-sm">Cribb It</CTA>
@@ -76,7 +76,7 @@ function Nav() {
         <ul className="mx-auto max-w-7xl px-5 pt-6 md:px-8">
           {NAV.map(n => (
             <li key={n[0]} className="border-b border-obsidian/10">
-              <a href={n[1]} tabIndex={open ? 0 : -1} onClick={() => setOpen(false)} className="display block py-5 text-5xl">{n[0]}</a>
+              <a href={n[1]} tabIndex={open ? 0 : -1} onClick={() => setOpen(false)} className="display block py-4 text-3xl">{n[0]}</a>
             </li>
           ))}
         </ul>

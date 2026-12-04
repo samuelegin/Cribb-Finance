@@ -26,27 +26,28 @@ function TokenIcon({ s, size = 32 }) {
 }
 const Pair = ({ a, b, size = 40 }) => <span className="flex shrink-0 -space-x-3"><TokenIcon s={a} size={size} /><span className="rounded-full ring-2 ring-paper"><TokenIcon s={b} size={size} /></span></span>
 
-const Card = ({ children, className = '' }) => <div className={`rounded-2xl border border-obsidian/10 bg-white p-5 ${className}`}>{children}</div>
+const Card = ({ children, className = '' }) => <div className={`min-w-0 rounded-2xl border border-obsidian/10 bg-white p-4 sm:p-5 ${className}`}>{children}</div>
 const Stat = ({ label, value, unit }) => (
-  <Card><div className="text-sm text-slate">{label}</div>
-    <div className="display mt-1 text-5xl" style={{ fontVariantNumeric: 'tabular-nums' }}>{value}{unit && <span className="ml-2 font-mono text-sm font-normal normal-case tracking-normal text-slate">{unit}</span>}</div></Card>
+  <Card><div className="text-xs text-slate sm:text-sm">{label}</div>
+    <div className="display mt-1 text-3xl sm:text-4xl md:text-3xl lg:text-4xl xl:text-5xl" style={{ fontVariantNumeric: 'tabular-nums' }}>{value}{unit && <span className="ml-1.5 font-mono text-xs font-normal normal-case tracking-normal text-slate sm:ml-2 sm:text-sm">{unit}</span>}</div></Card>
 )
-const Btn = ({ children, ...p }) => <button {...p} className={`rounded-full bg-lime px-6 py-3 font-semibold text-obsidian transition hover:brightness-95 disabled:cursor-not-allowed disabled:opacity-40 ${p.className || ''}`}>{children}</button>
+const Btn = ({ children, ...p }) => <button {...p} className={`rounded-full bg-lime px-5 py-3 text-sm font-semibold text-obsidian transition hover:brightness-95 active:scale-[.98] disabled:cursor-not-allowed disabled:opacity-40 disabled:active:scale-100 sm:px-6 sm:text-base ${p.className || ''}`}>{children}</button>
 
 function Terms({ onOk }) {
   const [ok, setOk] = useState(false)
+  useEffect(() => { const prev = document.body.style.overflow; document.body.style.overflow = 'hidden'; return () => { document.body.style.overflow = prev } }, [])
   return (
-    <div className="fixed inset-0 z-[60] grid place-items-center bg-obsidian/60 p-4">
-      <div role="dialog" aria-modal="true" className="max-h-[90svh] w-full max-w-lg overflow-auto rounded-3xl bg-white p-8">
-        <div className="-mx-8 -mt-8 mb-6 h-3 rounded-t-3xl bg-lime" />
-        <h2 className="display text-4xl">Before you continue</h2>
-        <p className="mt-4 text-slate">Cribb is a non-custodial interface to experimental smart contracts on Gno.land’s Onyx testnet. It does not hold your assets or give financial advice. Contracts can fail, oracles can misreport, and you can lose everything you supply or deposit.</p>
-        <p className="mt-3 text-slate">Your wallet may ask you to approve contracts. Check every approval before you sign, because on-chain transactions cannot be reversed.</p>
-        <label className="mt-6 flex gap-3 rounded-xl bg-paper p-4 text-sm">
-          <input type="checkbox" checked={ok} onChange={e => setOk(e.target.checked)} className="mt-1 h-4 w-4 accent-[#11151C]" />
+    <div className="fixed inset-0 z-[60] flex items-end justify-center bg-obsidian/60 sm:items-center sm:p-4">
+      <div role="dialog" aria-modal="true" aria-labelledby="terms-title" className="max-h-[85svh] w-full max-w-md overflow-y-auto overscroll-contain rounded-t-3xl bg-white px-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] pt-5 sm:rounded-3xl sm:p-6">
+        <div className="mx-auto mb-4 h-1 w-10 rounded-full bg-obsidian/15 sm:hidden" />
+        <h2 id="terms-title" className="display text-2xl sm:text-3xl">Before you continue</h2>
+        <p className="mt-3 text-[13px] leading-relaxed text-slate">Cribb is a non-custodial interface to experimental smart contracts on Gno.land’s Onyx testnet. It does not hold your assets or give financial advice. Contracts can fail, oracles can misreport, and you can lose everything you supply or deposit.</p>
+        <p className="mt-2 text-[13px] leading-relaxed text-slate">Check every wallet approval before you sign. On-chain transactions cannot be reversed.</p>
+        <label className="mt-4 flex cursor-pointer gap-3 rounded-xl bg-paper p-3 text-[13px] leading-snug">
+          <input type="checkbox" checked={ok} onChange={e => setOk(e.target.checked)} className="mt-0.5 h-4 w-4 shrink-0 accent-[#11151C]" />
           <span>I understand the risks, I’m not subject to sanctions, and I’m responsible for using Cribb lawfully where I am.</span>
         </label>
-        <Btn disabled={!ok} onClick={onOk} className="mt-6 w-full">Continue</Btn>
+        <Btn disabled={!ok} onClick={onOk} className="mt-4 w-full !py-2.5">Continue</Btn>
       </div>
     </div>)
 }
@@ -76,24 +77,52 @@ async function runTx(steps, setTx) {
   return true
 }
 
+const NAV_ITEMS = [['home', 'Home', '#/', 3830], ['markets', 'Markets', '#/app/markets', 1770], ['create', 'Create', '#/app/create', 3500]]
+const reduceMotion = () => typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+
+// Resting state is a static frame; the animated GIF plays once on tap / when the tab becomes active, then settles back.
+function NavItem({ name, label, href, ms, active }) {
+  const [run, setRun] = useState(0)
+  const play = () => { if (!reduceMotion()) setRun(Date.now()) }
+  useEffect(() => { if (active) play() }, [active])
+  useEffect(() => { if (!run) return; const t = setTimeout(() => setRun(0), ms); return () => clearTimeout(t) }, [run, ms])
+  return (
+    <a href={href} onPointerDown={play} aria-current={active ? 'page' : undefined} className="relative flex flex-col items-center gap-0.5 pb-1.5 pt-2 active:scale-95">
+      <span className={`absolute inset-x-6 top-0 h-[3px] rounded-b-full transition-colors ${active ? 'bg-lime' : 'bg-transparent'}`} />
+      <span className={`grid h-9 w-12 place-content-center rounded-full transition-colors ${active ? 'bg-lime/30' : ''}`}>
+        <img src={run ? `/icons/${name}.gif?${run}` : `/icons/${name}.png`} alt="" width="28" height="28" draggable="false" className="h-7 w-7 select-none object-contain" />
+      </span>
+      <span className={`text-[11px] leading-none ${active ? 'font-semibold text-obsidian' : 'font-medium text-slate'}`}>{label}</span>
+    </a>)
+}
+function BottomNav({ view }) {
+  const current = view === 'create' ? 'create' : 'markets'
+  return (
+    <nav aria-label="Primary" className="fixed inset-x-0 bottom-0 z-40 border-t border-obsidian/10 bg-white md:hidden" style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}>
+      <div className="mx-auto grid max-w-md grid-cols-3">{NAV_ITEMS.map(([name, label, href, ms]) => <NavItem key={name} name={name} label={label} href={href} ms={ms} active={name === current} />)}</div>
+    </nav>)
+}
+
 function Header({ view, wallet, net, connect, switchNet, err }) {
   const tabs = [['markets', 'Markets'], ['create', 'Create a Cribb']]
   const bad = wallet && net && !net.ok
   return (
-    <header className="sticky top-0 z-40 border-b border-obsidian/10 bg-white">
-      <div className="mx-auto flex h-16 max-w-7xl items-center gap-4 px-5 md:px-8">
-        <a href="#/" className="display text-2xl">Cribb</a>
-        <nav className="ml-2 flex gap-1">{tabs.map(([k, l]) => (
-          <a key={k} href={`#/app/${k}`} className={`rounded-full px-3 py-1.5 text-sm font-medium ${view === k || (k === 'markets' && view === 'vault') ? 'bg-obsidian text-white' : 'text-slate hover:text-obsidian'}`}>{l}</a>))}</nav>
-        <span className="hidden rounded-full border border-obsidian/15 px-3 py-1 font-mono text-xs text-slate sm:inline">{CHAIN_ID || 'network not configured'} testnet</span>
-        <div className="ml-auto text-right">
-          {wallet ? <span className="rounded-full bg-paper px-4 py-2 font-mono text-sm">{wallet.address.slice(0, 6)}…{wallet.address.slice(-4)} · {wallet.balance == null ? '—' : formatUnits(wallet.balance, 6, 4)} GNOT</span>
-            : <Btn onClick={connect} className="!py-2 text-sm">Connect Adena</Btn>}
+    <header className="sticky top-0 z-40 border-b border-obsidian/10 bg-white" style={{ paddingTop: 'env(safe-area-inset-top)' }}>
+      <div className="mx-auto flex h-14 max-w-7xl items-center gap-3 px-4 md:h-16 md:gap-4 md:px-8">
+        <a href="#/" className="display text-xl md:text-2xl">Cribb</a>
+        <nav className="ml-2 hidden gap-1 md:flex">{tabs.map(([k, l]) => (
+          <a key={k} href={`#/app/${k}`} className={`rounded-full px-3 py-1.5 text-[13px] font-medium transition ${view === k || (k === 'markets' && view === 'vault') ? 'bg-obsidian text-white' : 'text-slate hover:bg-paper hover:text-obsidian'}`}>{l}</a>))}</nav>
+        <span className="hidden whitespace-nowrap rounded-full border border-obsidian/15 px-3 py-1 font-mono text-[11px] text-slate sm:inline">{CHAIN_ID || 'network not configured'} testnet</span>
+        <div className="ml-auto min-w-0 text-right">
+          {wallet ? <span className="block max-w-full truncate rounded-full bg-paper px-3 py-1.5 font-mono text-xs sm:px-4 sm:py-2 sm:text-sm">{wallet.address.slice(0, 6)}…{wallet.address.slice(-4)} · {wallet.balance == null ? '—' : formatUnits(wallet.balance, 6, 2)} GNOT</span>
+            : <Btn onClick={connect} className="!px-4 !py-2 !text-[13px]">Connect Adena</Btn>}
         </div>
       </div>
-      {(err || bad) && <div role="alert" className="bg-amber-50 px-5 py-2 text-center text-sm text-amber-900">{bad ? net.message : err}{bad && net.reason === 'wallet' && <button onClick={switchNet} className="ml-3 underline">Switch network</button>}</div>}
+      {(err || bad) && <div role="alert" className="bg-amber-50 px-4 py-2 text-center text-xs text-amber-900 sm:text-sm">{bad ? net.message : err}{bad && net.reason === 'wallet' && <button onClick={switchNet} className="ml-3 underline">Switch network</button>}</div>}
     </header>)
 }
+
+const Oracle = ({ m }) => <span className={`shrink-0 whitespace-nowrap rounded-full px-2.5 py-1 font-sans text-xs ${m.tripped ? 'bg-red-100 text-red-800' : m.paused || !m.hasPrice ? 'bg-amber-100 text-amber-900' : 'bg-lime/30'}`}>{oracleLabel(m)}</span>
 
 function Markets({ markets, state }) {
   const [q, setQ] = useState('')
@@ -102,33 +131,46 @@ function Markets({ markets, state }) {
   const none = markets.length === 0
   const ok = state.status === 'ok'
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <h1 className="display text-5xl md:text-6xl">Isolated markets</h1>
-      </div>
-      <div className="grid gap-4 md:grid-cols-3">
+    <div className="space-y-5 md:space-y-6">
+      <h1 className="display text-4xl sm:text-5xl md:text-6xl">Isolated markets</h1>
+      <div className="grid gap-3 sm:grid-cols-2 md:grid-cols-3 md:gap-4">
         <Stat label="Total supplied" value={!ok || none ? '—' : f2(sum('supplied'))} unit="GNOT" />
         <Stat label="Total borrowed" value={!ok || none ? '—' : f2(sum('borrowed'))} unit="GNOT" />
-        <Stat label="Isolated chambers" value={ok ? markets.length : '—'} />
+        <div className="sm:col-span-2 md:col-span-1"><Stat label="Isolated chambers" value={ok ? markets.length : '—'} /></div>
       </div>
       {none ? (
-        <Card className="py-14 text-center"><div className="display text-3xl">{state.status === 'loading' ? 'Loading markets…' : ok ? 'No markets on-chain yet' : 'Markets unavailable'}</div>
-          <p className="mx-auto mt-2 max-w-md text-slate">{state.status === 'loading' ? 'Reading the Onyx realm.' : ok ? 'Once a market is created it will appear here.' : state.reason}</p>
+        <Card className="py-12 text-center"><div className="display text-2xl sm:text-3xl">{state.status === 'loading' ? 'Loading markets…' : ok ? 'No markets on-chain yet' : 'Markets unavailable'}</div>
+          <p className="mx-auto mt-2 max-w-md break-words text-sm text-slate sm:text-base">{state.status === 'loading' ? 'Reading the Onyx realm.' : ok ? 'Once a market is created it will appear here.' : state.reason}</p>
           {ok && <div className="mt-6 flex justify-center gap-3"><Btn onClick={() => go('#/app/create')}>Create a Cribb</Btn></div>}</Card>
       ) : (
         <Card className="!p-0">
-          <div className="flex items-center justify-between gap-3 px-5 py-4">
-            <span className="font-mono text-sm text-slate">{rows.length} market{rows.length === 1 ? '' : 's'}</span>
-            <input value={q} onChange={e => setQ(e.target.value)} placeholder="Filter markets" aria-label="Filter markets" className="w-full max-w-xs rounded-full border border-obsidian/15 bg-paper px-4 py-2 text-sm outline-none focus:border-obsidian" />
+          <div className="flex items-center justify-between gap-3 px-4 py-3 sm:px-5 sm:py-4">
+            <span className="shrink-0 font-mono text-xs text-slate sm:text-sm">{rows.length} market{rows.length === 1 ? '' : 's'}</span>
+            <input value={q} onChange={e => setQ(e.target.value)} placeholder="Filter markets" aria-label="Filter markets" className="min-w-0 flex-1 rounded-full border border-obsidian/15 bg-paper px-4 py-2 text-base outline-none focus:border-obsidian sm:max-w-xs sm:flex-none sm:text-sm" />
           </div>
-          <div className="overflow-x-auto"><table className="w-full min-w-[900px] text-left text-sm">
-            <thead className="text-slate"><tr>{['Collateral / Loan', 'LTV / Liq.', 'Supply APR', 'Borrow APR', 'Available', 'Oracle', ''].map(h => <th key={h} className="px-5 py-5 font-medium">{h}</th>)}</tr></thead>
+
+          {/* Phones + tablets: one card per market so every figure is visible without side-scrolling */}
+          <div className="grid gap-3 border-t border-obsidian/10 p-3 sm:grid-cols-2 sm:p-4 lg:hidden">{rows.map(m => { const s = stats(m); return (
+            <a key={m.id} href={`#/app/vault/${m.id}`} className="block min-w-0 rounded-xl border border-obsidian/10 bg-white p-4 transition hover:border-obsidian/40 active:bg-paper">
+              <div className="flex items-center justify-between gap-3">
+                <span className="flex min-w-0 items-center gap-3 font-semibold"><Pair a={m.sym} b="GNOT" size={28} /><span className="truncate">{m.sym} / GNOT</span></span>
+                <Oracle m={m} />
+              </div>
+              <dl className="mt-4 grid grid-cols-2 gap-x-4 gap-y-3 font-mono text-sm">
+                {[['LTV / Liq.', `${pct(m.ltv)} / ${pct(m.liq)}`], ['Available', f2(s.avail)], ['Supply APR', pct(s.s)], ['Borrow APR', pct(s.b)]].map(([l, v]) => <div key={l} className="min-w-0"><dt className="font-sans text-xs text-slate">{l}</dt><dd className="mt-0.5 break-words">{v}</dd></div>)}
+              </dl>
+              <div className="mt-4 flex items-center justify-between border-t border-obsidian/10 pt-3 text-sm font-semibold">Open Vault <span aria-hidden="true">→</span></div>
+            </a>) })}</div>
+
+          {/* Desktop: full table */}
+          <div className="hidden overflow-x-auto lg:block"><table className="w-full text-left text-sm">
+            <thead className="text-slate"><tr>{['Collateral / Loan', 'LTV / Liq.', 'Supply APR', 'Borrow APR', 'Available', 'Oracle', ''].map((h, i) => <th key={i} className="whitespace-nowrap px-5 py-4 font-medium">{h}</th>)}</tr></thead>
             <tbody className="font-mono">{rows.map(m => { const s = stats(m); return (
-              <tr key={m.id} onClick={() => go(`#/app/vault/${m.id}`)} className="cursor-pointer border-t border-obsidian/10 hover:bg-paper">
-                <td className="px-5 py-5 font-sans font-semibold"><span className="flex items-center gap-3"><Pair a={m.sym} b="GNOT" size={32} />{m.sym} / GNOT</span></td><td className="px-5 py-5">{pct(m.ltv)} / {pct(m.liq)}</td>
-                <td className="px-5 py-5">{pct(s.s)}</td><td className="px-5 py-5">{pct(s.b)}</td><td className="px-5 py-5">{f2(s.avail)}</td>
-                <td className="px-5 py-5 font-sans"><span className="rounded-full bg-lime/30 px-2.5 py-1 text-xs">{oracleLabel(m)}</span></td>
-                <td className="px-5 py-5 font-sans font-semibold">Open Vault →</td></tr>) })}</tbody>
+              <tr key={m.id} onClick={() => go(`#/app/vault/${m.id}`)} className="cursor-pointer border-t border-obsidian/10 transition hover:bg-paper">
+                <td className="px-5 py-4 font-sans font-semibold"><span className="flex items-center gap-3 whitespace-nowrap"><Pair a={m.sym} b="GNOT" size={32} />{m.sym} / GNOT</span></td><td className="whitespace-nowrap px-5 py-4">{pct(m.ltv)} / {pct(m.liq)}</td>
+                <td className="px-5 py-4">{pct(s.s)}</td><td className="px-5 py-4">{pct(s.b)}</td><td className="px-5 py-4">{f2(s.avail)}</td>
+                <td className="px-5 py-4 font-sans"><Oracle m={m} /></td>
+                <td className="whitespace-nowrap px-5 py-4 font-sans font-semibold">Open Vault →</td></tr>) })}</tbody>
           </table></div>{rows.length === 0 && <p className="px-5 pb-6 text-center text-slate">No markets match “{q}”.</p>}</Card>)}
     </div>)
 }
@@ -200,50 +242,50 @@ console.log('[Cribb submit]', { tab, out, writeKey, amount: String(units), marke
     steps.push([tab, cb => writeTx(writeKey, p, cb)])
     if (await runTx(steps, setTx)) { setAmt(''); await Promise.all([refreshWallet(), refreshMarkets()]) }
   }
-  const inp = 'w-full rounded-xl border border-obsidian/15 bg-white px-4 py-3 font-mono text-lg outline-none focus:border-obsidian'
+  const inp = 'w-full rounded-xl border border-obsidian/15 bg-white px-4 py-3 font-mono text-base outline-none transition focus:border-obsidian focus:ring-2 focus:ring-lime'
   const dash = '—'
   const chips = [...(hasCfg(m) ? [`Max LTV ${pct(m.ltv)}`, `Liq. threshold ${pct(m.liq)}`, `Liq. bonus ${pct(m.bonus)}`, `Kink ${pct(m.kink)}`] : ['Risk parameters not exposed by realm']), m.price != null ? `Price ${m.price} (oracle ${m.oracleUsable === false ? 'unusable' : m.oracleUsable ? 'fresh' : 'unchecked'})` : 'No oracle price yet',
     m.paused && 'PAUSED', m.badDebt > 0n && `Bad debt ${formatUnits(m.badDebt, 6)} GNOT`, `Collateral ${m.path}`].filter(Boolean)
   return (
-    <div className="space-y-6">
-      <a href="#/app/markets" className="text-sm text-slate hover:text-obsidian">← Markets</a>
-      <div><div className="flex items-center gap-4"><Pair a={m.sym} b="GNOT" /><h1 className="display text-5xl md:text-6xl">{m.sym} / GNOT isolated chamber #{m.id}</h1></div>
-        <div className="mt-3 flex flex-wrap gap-2 font-mono text-xs">{chips.map(t => <span key={t} className="rounded-full border border-obsidian/15 px-3 py-1">{t}</span>)}</div></div>
-      <div className="grid gap-6 lg:grid-cols-3">
-        <div className="space-y-6 lg:col-span-2">
-          <Card><h2 className="display text-3xl">Market</h2>
-            <div className="mt-4 grid gap-4 sm:grid-cols-4 font-mono">
-              {[['Supplied', formatUnits(m.totalSupplyAssets, 6), 'GNOT'], ['Borrowed', formatUnits(m.totalBorrowAssets, 6), 'GNOT'], ['Available', f2(s.avail), 'GNOT'], ['Reserves', formatUnits(m.reserves, 6), 'GNOT']].map(([l, v, u]) => <div key={l}><div className="font-sans text-sm text-slate">{l}</div><div className="text-xl">{v} <span className="text-sm text-slate">{u}</span></div></div>)}</div></Card>
-          <Card><h2 className="display text-3xl">Your position</h2>
+    <div className="space-y-5 md:space-y-6">
+      <a href="#/app/markets" className="inline-block py-1 text-sm text-slate hover:text-obsidian">← Markets</a>
+      <div className="min-w-0"><div className="flex items-center gap-3 md:gap-4"><Pair a={m.sym} b="GNOT" size={36} /><div className="min-w-0"><div className="font-mono text-xs text-slate">Isolated chamber #{m.id}</div><h1 className="display break-words text-3xl sm:text-4xl md:text-5xl">{m.sym} / GNOT</h1></div></div>
+        <div className="mt-3 flex flex-wrap gap-1.5 font-mono text-[11px] sm:gap-2 sm:text-xs">{chips.map(t => <span key={t} className="max-w-full break-all rounded-full border border-obsidian/15 px-2.5 py-1 sm:px-3">{t}</span>)}</div></div>
+      <div className="grid gap-5 md:gap-6 lg:grid-cols-3">
+        <div className="min-w-0 space-y-5 md:space-y-6 lg:col-span-2">
+          <Card><h2 className="display text-2xl sm:text-3xl">Market</h2>
+            <div className="mt-4 grid grid-cols-2 gap-4 font-mono sm:grid-cols-4">
+              {[['Supplied', formatUnits(m.totalSupplyAssets, 6), 'GNOT'], ['Borrowed', formatUnits(m.totalBorrowAssets, 6), 'GNOT'], ['Available', f2(s.avail), 'GNOT'], ['Reserves', formatUnits(m.reserves, 6), 'GNOT']].map(([l, v, u]) => <div key={l} className="min-w-0"><div className="font-sans text-xs text-slate sm:text-sm">{l}</div><div className="break-words text-base sm:text-xl">{v} <span className="text-xs text-slate sm:text-sm">{u}</span></div></div>)}</div></Card>
+          <Card><h2 className="display text-2xl sm:text-3xl">Your position</h2>
             {(() => {
               const v = pos.status === 'ok' ? pos.v : null
               const hf = v && v.healthFactorWad != null ? Number(v.healthFactorWad) / 1e18 : null
               const cdec = m.dec ?? 0
               const cells = [['Supplied', v ? formatUnits(v.supplyAssets, 6) : dash, 'GNOT'], ['Collateral', v ? formatUnits(v.collateral, cdec) : dash, m.sym], ['Debt', v && v.debtAssets != null ? formatUnits(v.debtAssets, 6) : dash, 'GNOT']]
               return <>
-                <div className="mt-4 grid gap-4 sm:grid-cols-3 font-mono">{cells.map(([l, x, u]) => <div key={l}><div className="font-sans text-sm text-slate">{l}</div><div className="text-2xl">{x} <span className="text-sm text-slate">{u}</span></div></div>)}</div>
-                <div className="mt-6"><div className="flex justify-between text-sm"><span className="text-slate">Health factor</span><span className="font-mono">{v && v.debtAssets === 0n ? 'no debt' : hf == null ? dash : hf.toFixed(2)}</span></div>
+                <div className="mt-4 grid grid-cols-2 gap-4 font-mono sm:grid-cols-3">{cells.map(([l, x, u]) => <div key={l} className="min-w-0"><div className="font-sans text-xs text-slate sm:text-sm">{l}</div><div className="break-words text-lg sm:text-2xl">{x} <span className="text-xs text-slate sm:text-sm">{u}</span></div></div>)}</div>
+                <div className="mt-6"><div className="flex justify-between gap-3 text-sm"><span className="text-slate">Health factor</span><span className="font-mono">{v && v.debtAssets === 0n ? 'no debt' : hf == null ? dash : hf.toFixed(2)}</span></div>
                   <div className="mt-2 h-3 overflow-hidden rounded-full bg-obsidian/10"><div className="h-full rounded-full" style={{ width: `${hf == null ? 0 : Math.min(100, (hf / 2) * 100)}%`, background: tone(hf ?? 2) }} /></div>
                   <div className="mt-1 text-xs text-slate">collateral value × liq. threshold ÷ debt · below 1.00 is liquidatable{v && v.liquidatable ? ' · THIS POSITION IS LIQUIDATABLE' : ''}</div></div>
                 {pos.status === 'idle' && <p className="mt-4 text-sm text-slate">Connect your wallet to see your position.</p>}
                 {pos.status === 'unavailable' && <p className="mt-4 text-sm text-slate">Position unavailable: {pos.reason}</p>}
                 {v && !v.priceUsable && <p className="mt-4 text-sm text-slate">No usable oracle price right now, so health factor and borrowing power are not shown.</p>}</>
             })()}</Card>
-          <Card><h2 className="display text-3xl">Interest rate curve</h2>
-            {hasCfg(m) ? <><div className="mt-3"><Curve m={m} /></div><div className="font-mono text-sm text-slate">Utilization {pct(s.u)} · Borrow {pct(s.b)} · Supply {pct(s.s)}</div></>
-              : <><div className="mt-3 font-mono text-sm text-slate">Utilization {pct(s.u)} (from supplied/borrowed totals)</div><p className="mt-2 text-sm text-slate">Rate curve unavailable: this realm does not export the market configuration (Stage A realm).</p></>}</Card>
+          <Card><h2 className="display text-2xl sm:text-3xl">Interest rate curve</h2>
+            {hasCfg(m) ? <><div className="mt-3"><Curve m={m} /></div><div className="font-mono text-xs text-slate sm:text-sm">Utilization {pct(s.u)} · Borrow {pct(s.b)} · Supply {pct(s.s)}</div></>
+              : <><div className="mt-3 font-mono text-xs text-slate sm:text-sm">Utilization {pct(s.u)} (from supplied/borrowed totals)</div><p className="mt-2 text-sm text-slate">Rate curve unavailable: this realm does not export the market configuration (Stage A realm).</p></>}</Card>
         </div>
         <Card className="h-fit">
-          <div className="flex gap-1 rounded-full bg-paper p-1 text-sm">{['Supply', 'Collateral', 'Borrow', 'Repay', 'Liquidate'].map(t => <button key={t} onClick={() => { setTab(t); setOut(false); setAmt(''); setTx(null) }} className={`flex-1 rounded-full py-2 font-medium ${tab === t ? 'bg-obsidian text-white' : 'text-slate'}`}>{t}</button>)}</div>
-          {(tab === 'Supply' || tab === 'Collateral') && <div className="mt-4 flex gap-4 text-sm">{[false, true].map(o => <button key={String(o)} onClick={() => setOut(o)} className={out === o ? 'font-semibold underline' : 'text-slate'}>{tab === 'Supply' ? (o ? 'Withdraw' : 'Supply') : (o ? 'Withdraw' : 'Deposit')}</button>)}</div>}
-          {tab === 'Liquidate' && <label className="mt-4 block text-sm text-slate">Borrower address
+          <div role="tablist" aria-label="Action" className="no-scrollbar -mx-1 flex gap-1 overflow-x-auto rounded-full bg-paper p-1">{['Supply', 'Collateral', 'Borrow', 'Repay', 'Liquidate'].map(t => <button key={t} role="tab" aria-selected={tab === t} onClick={e => { setTab(t); setOut(false); setAmt(''); setTx(null); e.currentTarget.scrollIntoView?.({ block: 'nearest', inline: 'center', behavior: 'smooth' }) }} className={`shrink-0 flex-1 whitespace-nowrap rounded-full px-3.5 py-2 text-[13px] font-medium transition active:scale-95 ${tab === t ? 'bg-obsidian text-white shadow-sm' : 'text-slate hover:bg-white hover:text-obsidian'}`}>{t}</button>)}</div>
+          {(tab === 'Supply' || tab === 'Collateral') && <div role="group" className="mt-4 inline-flex rounded-full border border-obsidian/15 p-0.5 text-[13px]">{[false, true].map(o => <button key={String(o)} aria-pressed={out === o} onClick={() => setOut(o)} className={`rounded-full px-4 py-1.5 transition ${out === o ? 'bg-lime font-semibold text-obsidian' : 'text-slate hover:text-obsidian'}`}>{tab === 'Supply' ? (o ? 'Withdraw' : 'Supply') : (o ? 'Withdraw' : 'Deposit')}</button>)}</div>}
+          {tab === 'Liquidate' && <label className="mt-4 block text-xs text-slate sm:text-sm">Borrower address
             <input value={borrower} onChange={e => setBorrower(e.target.value)} placeholder="g1…" className={`${inp} mt-1 !text-sm`} /></label>}
-          <label className="mt-4 block text-sm text-slate">Amount ({tab === 'Collateral' ? (m.dec != null ? m.sym : `${m.sym}, base units`) : 'GNOT'})
+          <label className="mt-4 block text-xs text-slate sm:text-sm">Amount ({tab === 'Collateral' ? (m.dec != null ? m.sym : `${m.sym}, base units`) : 'GNOT'})
             <input value={amt} onChange={e => setAmt(e.target.value)} inputMode="decimal" placeholder={tab === 'Collateral' ? '0' : '0.0'} className={`${inp} mt-1`} /></label>
           {amt && !units && <p className="mt-1 text-xs text-red-700">Enter a valid amount{dec ? ` with at most ${dec} decimals` : ' (whole number)'}.</p>}
           <div className="mt-2 font-mono text-xs text-slate">{['supply', 'repay', 'liquidate'].includes(writeKey) ? `Wallet: ${wallet?.balance == null ? dash : formatUnits(wallet.balance, 6)} GNOT` : ''}</div>
           {tab === 'Repay' && <p className="mt-3 text-xs text-slate">Attach what you want to repay; the realm applies up to your debt and refunds any excess. </p>}
-          {tab === 'Repay' && pos.status === 'ok' && pos.v.debtAssets != null && pos.v.debtAssets > 0n && <button type="button" onClick={() => setAmt(formatUnits(pos.v.debtAssets + pos.v.debtAssets / 1000n + 1000n, 6, 6))} className="mt-2 text-xs underline">Fill full debt (+0.1% buffer for interest; the excess is refunded)</button>}
+          {tab === 'Repay' && pos.status === 'ok' && pos.v.debtAssets != null && pos.v.debtAssets > 0n && <button type="button" onClick={() => setAmt(formatUnits(pos.v.debtAssets + pos.v.debtAssets / 1000n + 1000n, 6, 6))} className="mt-2 rounded-full border border-obsidian/15 px-3 py-1.5 text-left text-xs transition hover:border-obsidian active:scale-[.98]">Fill full debt (+0.1% buffer for interest; the excess is refunded)</button>}
           {tab === 'Liquidate' && <p className="mt-3 text-xs text-slate">Permissionless: the realm repays up to the attached GNOT only if the borrower is liquidatable (50% close factor), and sends you their collateral plus bonus. Requires a direct wallet call.</p>}
           {needsAck && <label className="mt-4 flex gap-2 rounded-lg bg-paper p-3 text-xs"><input type="checkbox" checked={ack} onChange={e => setAck(e.target.checked)} className="mt-0.5 accent-[#11151C]" /><span>{GAPS.liquidationGuard} I accept that this transaction is sent without a collateral guard.</span></label>}
           <Btn onClick={run} disabled={busy || !!bad} className="mt-5 w-full">{busy ? (tx.phase === 'signing' ? 'Confirm in Adena…' : 'Waiting for confirmation…') : bad || (tab === 'Supply' ? (out ? 'Withdraw GNOT' : 'Supply GNOT') : tab === 'Collateral' ? (out ? 'Withdraw collateral' : 'Deposit collateral') : tab === 'Borrow' ? 'Borrow GNOT' : tab === 'Repay' ? 'Repay' : 'Liquidate')}</Btn>
@@ -251,6 +293,10 @@ console.log('[Cribb submit]', { tab, out, writeKey, amount: String(units), marke
         </Card>
       </div>
     </div>)
+}
+
+function Field({ f, set, k, label, suffix }) {
+  return <label className="block min-w-0 text-xs text-slate sm:text-sm">{label}<div className="relative mt-1"><input value={f[k]} onChange={set(k)} inputMode="decimal" className={`w-full min-w-0 rounded-xl border border-obsidian/15 py-3 pl-4 font-mono text-base text-obsidian outline-none transition focus:border-obsidian focus:ring-2 focus:ring-lime ${suffix ? (suffix.length > 3 ? 'pr-16' : 'pr-9') : 'pr-4'}`} />{suffix && <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 font-mono text-xs text-slate sm:text-sm">{suffix}</span>}</div></label>
 }
 
 function Create({ wallet, net }) {
@@ -282,20 +328,20 @@ function Create({ wallet, net }) {
     setTx(null)
     await runTx([['Create market', cb => writeTx('createMarket', { path: f.path.trim(), dec: n('dec'), ltvBps: bps('ltv'), liqBps: bps('liq'), bonusBps: bps('bonus'), baseBps: bps('base'), slopeLowBps: bps('sl'), slopeHighBps: bps('sh'), kinkBps: bps('kink'), quorum: Number(f.q), reserveFactorBps: bps('rf'), maxPriceAgeBlocks: Number(f.age), maxPriceJumpBps: bps('jump'), minDebtUgnot: parseUnits(String(f.mind), 6) }, cb)]], setTx)
   }
-  const Field = ({ k, label, suffix }) => <label className="block text-sm text-slate">{label}<div className="relative mt-1"><input value={f[k]} onChange={set(k)} inputMode="decimal" className="w-full rounded-xl border border-obsidian/15 px-4 py-3 font-mono text-obsidian outline-none focus:border-obsidian" />{suffix && <span className="absolute right-4 top-3.5 font-mono text-sm">{suffix}</span>}</div></label>
+  const fld = { f, set }
   return (
     <div className="mx-auto max-w-2xl space-y-6">
-      <h1 className="display text-5xl md:text-6xl">Create a Cribb</h1>
-      <p className="text-slate">Launch a permissionless isolated market for any GRC20 collateral, borrowed against GNOT.</p>
+      <h1 className="display text-4xl sm:text-5xl md:text-6xl">Create a Cribb</h1>
+      <p className="text-sm text-slate sm:text-base">Launch a permissionless isolated market for any GRC20 collateral, borrowed against GNOT.</p>
       <Card className="space-y-4">
-        <Field k="path" label="GRC20 registry key (realm path.SYMBOL)" />
-        <Field k="dec" label="Collateral decimals (must match the token)" />
-        <div className="grid gap-4 sm:grid-cols-3"><Field k="ltv" label="Max LTV" suffix="%" /><Field k="liq" label="Liq. threshold" suffix="%" /><Field k="bonus" label="Liq. bonus" suffix="%" /></div>
-        <div className="grid gap-4 sm:grid-cols-4"><Field k="base" label="Base APR" suffix="%" /><Field k="sl" label="Slope low" suffix="%" /><Field k="sh" label="Slope high" suffix="%" /><Field k="kink" label="Kink" suffix="%" /></div>
-        <Field k="q" label="Min oracle quorum (1–32)" />
-        <div className="grid gap-4 sm:grid-cols-4"><Field k="rf" label="Reserve factor" suffix="%" /><Field k="age" label="Max price age" suffix="blocks" /><Field k="jump" label="Max price jump" suffix="%" /><Field k="mind" label="Min debt" suffix="GNOT" /></div>
+        <Field {...fld} k="path" label="GRC20 registry key (realm path.SYMBOL)" />
+        <Field {...fld} k="dec" label="Collateral decimals (must match the token)" />
+        <div className="grid grid-cols-3 gap-2 sm:gap-4"><Field {...fld} k="ltv" label="Max LTV" suffix="%" /><Field {...fld} k="liq" label="Liq. threshold" suffix="%" /><Field {...fld} k="bonus" label="Liq. bonus" suffix="%" /></div>
+        <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4"><Field {...fld} k="base" label="Base APR" suffix="%" /><Field {...fld} k="sl" label="Slope low" suffix="%" /><Field {...fld} k="sh" label="Slope high" suffix="%" /><Field {...fld} k="kink" label="Kink" suffix="%" /></div>
+        <Field {...fld} k="q" label="Min oracle quorum (1–32)" />
+        <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4"><Field {...fld} k="rf" label="Reserve factor" suffix="%" /><Field {...fld} k="age" label="Max price age" suffix="blocks" /><Field {...fld} k="jump" label="Max price jump" suffix="%" /><Field {...fld} k="mind" label="Min debt" suffix="GNOT" /></div>
       </Card>
-      <div className={`rounded-xl px-4 py-3 text-sm ${errs.length ? 'bg-red-50 text-red-800' : 'bg-lime/20'}`}>
+      <div className={`break-words rounded-xl px-4 py-3 text-xs sm:text-sm ${errs.length ? 'bg-red-50 text-red-800' : 'bg-lime/20'}`}>
         {errs.length ? errs.map(e => <div key={e}>• {e}</div>) : <>Solvency check passed: {n('liq')}% × (1 + {n('bonus')}%) = {(n('liq') * (1 + n('bonus') / 100)).toFixed(1)}% ≤ 100%</>}</div>
       <Btn onClick={submit} disabled={!!errs.length || !ready || busy || !caps.createMarket} className="w-full">{!wallet ? 'Connect Adena to deploy' : !ready ? 'Wrong network' : !caps.createMarket ? 'Realm function unavailable' : busy ? 'Waiting for confirmation…' : 'Deploy isolated Cribb'}</Btn>
       {!caps.createMarket && <p className="text-sm text-slate">Market creation is unavailable: this realm does not export CreateMarketSimple.</p>}
@@ -351,9 +397,10 @@ export default function AppShell({ route }) {
     <div className="min-h-svh bg-paper">
       {terms && <Terms onOk={() => { try { sessionStorage.setItem('cribb-terms', '1') } catch {} setTerms(false) }} />}
       <Header view={view} wallet={wallet} net={net} connect={connect} switchNet={switchNet} err={err} />
-      <main className="mx-auto max-w-7xl px-5 py-10 md:px-8">
+      <main className="mx-auto max-w-7xl px-4 py-6 md:px-8 md:py-10">
         {view === 'create' ? <Create wallet={wallet} net={net} /> : view === 'vault' && m ? <Vault key={m.id} m={m} wallet={wallet} net={net} refreshWallet={() => refreshWallet()} refreshMarkets={loadMarkets} /> : <Markets markets={mk.list} state={mk} />}
       </main>
-      <footer className="px-5 pb-8 text-center font-mono text-xs text-slate">{REALM}</footer>
+      <footer className="break-all px-4 pb-[calc(6rem+env(safe-area-inset-bottom))] text-center font-mono text-[11px] text-slate md:pb-8 md:text-xs">{REALM}</footer>
+      <BottomNav view={view} />
     </div>)
 }

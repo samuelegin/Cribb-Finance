@@ -169,15 +169,13 @@ These results demonstrate testnet functionality, not financial security or produ
 
 ## Screenshots
 
-Product screenshots and the testnet walkthrough will be added here.
+| Markets | Create a Cribb |
+| ------- | -------------- |
+| ![Markets](docs/screenshots/markets.png) | ![Create a Cribb](docs/screenshots/create_cribb.png) |
 
-| Markets                  | Create a Cribb           |
-| ------------------------ | ------------------------ |
-| *Screenshot coming soon* | *Screenshot coming soon* |
-
-| Supply and Borrow        | Position Details         |
-| ------------------------ | ------------------------ |
-| *Screenshot coming soon* | *Screenshot coming soon* |
+| Supply | Borrow |
+| ------ | ------ |
+| ![Supply](docs/screenshots/supply.png) | ![Borrow](docs/screenshots/borrow.png) |
 
 ---
 

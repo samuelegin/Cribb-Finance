@@ -43,7 +43,10 @@ export async function fetchOracle(marketId) { return read('oracle', { marketId, 
 export async function fetchRealmAddress() { return read('realmAddress', {}) }
 export async function fetchTotals() {
   const ms = await fetchMarkets()
-  return { supplied: ms.reduce((a, m) => a + m.totalSupplyAssets, 0n), borrowed: ms.reduce((a, m) => a + m.totalBorrowAssets, 0n) }
+  return {
+  supplied: ms.reduce((a, m) => a + m.totalSupplyAssets, 0n),
+  borrowed: ms.reduce((a, m) => a + m.totalBorrowAssets, 0n),
+  markets: ms.length,
 }
 // Share previews for the slippage guards (exact numbers the entry point will use at that height).
 export async function previewShares(kind, marketId, amount) {

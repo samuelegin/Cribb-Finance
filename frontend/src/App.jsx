@@ -145,19 +145,20 @@ function Metrics() {
     load(); const t = setInterval(load, 30000)
     return () => { live = false; clearInterval(t) }
   }, [])
-  const items = [
-    ['Total deposits', m?.deposits],
-    ['Outstanding loans', m?.loans],
-    ['Total supplied', m?.supplied],
-  ]
+const items = [
+  ['Total deposits', m?.deposits, 'GNOT'],
+  ['Outstanding loans', m?.loans, 'GNOT'],
+  ['Active markets', m?.markets, ''],
+]
   return (
     <section className="mx-auto max-w-7xl px-5 py-16 md:px-8 md:py-24">
       <dl className="grid divide-y divide-obsidian/15 border-y border-obsidian/15 md:grid-cols-3 md:divide-x md:divide-y-0">
         {items.map(([label, v], i) => (
           <div key={label} className={`py-8 md:py-10 ${i ? 'md:pl-8' : ''}`}>
             <dt className="text-sm text-slate">{label}</dt>
-            <dd className="display mt-2 text-6xl tabular-nums md:text-7xl" style={{ fontVariantNumeric: 'tabular-nums' }}>
-              {v == null ? <span className="font-mono text-4xl font-normal text-slate/50">—</span> : <>{fmt(v)}<span className="ml-2 font-mono text-sm font-normal normal-case tracking-normal text-slate">GNOT</span></>}
+            <dd className="display mt-2 text-6xl tabular-nums md:text-7xl" style={{ fontVariantNumeric: 'tabular-nums' }}>{v == null
+  ? <span className="font-mono text-4xl font-normal text-slate/50">—</span>
+  : <>{fmt(v)}{items[i][2] && <span className="ml-2 font-mono text-sm font-normal normal-case tracking-normal text-slate">{items[i][2]}</span>}</>}
             </dd>
           </div>
         ))}

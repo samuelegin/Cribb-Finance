@@ -46,6 +46,7 @@ export async function fetchTotals() {
   return {
     supplied: ms.reduce((a, m) => a + m.totalSupplyAssets, 0n),
     borrowed: ms.reduce((a, m) => a + m.totalBorrowAssets, 0n),
+    available: ms.reduce((a, m) => a + (m.totalSupplyAssets > m.totalBorrowAssets ? m.totalSupplyAssets - m.totalBorrowAssets : 0n), 0n),
     markets: ms.length,
   }
 }

@@ -11,6 +11,7 @@ export async function fetchMetrics() {
     return {
       deposits: g(t.supplied),
       loans: g(t.borrowed),
+      available: g(t.available),
       markets: t.markets,
     }
   } catch {

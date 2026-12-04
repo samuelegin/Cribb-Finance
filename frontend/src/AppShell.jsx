@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { REALM, CHAIN_ID, REALM_ADDR, EXPLORER, configProblems } from './lib/config.js'
+import { MenuButton } from './site.jsx'
 import { WalletError, getAccount, connect as adenaConnect, validateNetwork, switchToConfiguredNetwork, onWalletChange, hasAdena } from './lib/adena.js'
 import { GAPS, MAX_U64, validTokenKey } from './lib/abi.js'
 import { Unavailable, realmStatus, fetchMarkets, fetchPosition, fetchRealmAddress, previewShares, nativeBalance, writeTx, approveCollateral, capabilities } from './lib/cribb.js'
@@ -77,45 +78,74 @@ async function runTx(steps, setTx) {
   return true
 }
 
-const NAV_ITEMS = [['home', 'Home', '#/', 3830], ['markets', 'Markets', '#/app/markets', 1770], ['create', 'Create', '#/app/create', 3500]]
-const reduceMotion = () => typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+const OFF_KEY = 'cribb-wallet-off'
+const short = a => `${a.slice(0, 6)}…${a.slice(-4)}`
 
-// Resting state is a static frame; the animated GIF plays once on tap / when the tab becomes active, then settles back.
-function NavItem({ name, label, href, ms, active }) {
-  const [run, setRun] = useState(0)
-  const play = () => { if (!reduceMotion()) setRun(Date.now()) }
-  useEffect(() => { if (active) play() }, [active])
-  useEffect(() => { if (!run) return; const t = setTimeout(() => setRun(0), ms); return () => clearTimeout(t) }, [run, ms])
+// WalletConnect-style account menu: address (copy), balance (refresh), network status + switch, disconnect.
+function WalletMenu({ wallet, net, switchNet, refresh, disconnect }) {
+  const [open, setOpen] = useState(false), [copied, setCopied] = useState(false), [busy, setBusy] = useState('')
+  useEffect(() => {
+    if (!open) return
+    const esc = e => e.key === 'Escape' && setOpen(false)
+    window.addEventListener('keydown', esc); return () => window.removeEventListener('keydown', esc)
+  }, [open])
+  const ok = !net || net.ok
+  const copy = async () => { try { await navigator.clipboard.writeText(wallet.address); setCopied(true); setTimeout(() => setCopied(false), 1500) } catch {} }
+  const doRefresh = async () => { setBusy('refresh'); try { await refresh() } finally { setBusy('') } }
+  const doSwitch = async () => { setBusy('switch'); try { await switchNet() } finally { setBusy('') } }
+  const bal = wallet.balance == null ? '—' : formatUnits(wallet.balance, 6, 2)
+  const row = 'flex w-full items-center justify-between gap-3 rounded-xl px-3 py-2.5 text-left text-sm transition hover:bg-paper'
   return (
-    <a href={href} onPointerDown={play} aria-current={active ? 'page' : undefined} className="relative flex flex-col items-center gap-0.5 pb-1.5 pt-2 active:scale-95">
-      <span className={`absolute inset-x-6 top-0 h-[3px] rounded-b-full transition-colors ${active ? 'bg-lime' : 'bg-transparent'}`} />
-      <span className={`grid h-9 w-12 place-content-center rounded-full transition-colors ${active ? 'bg-lime/30' : ''}`}>
-        <img src={run ? `/icons/${name}.gif?${run}` : `/icons/${name}.png`} alt="" width="28" height="28" draggable="false" className="h-7 w-7 select-none object-contain" />
-      </span>
-      <span className={`text-[11px] leading-none ${active ? 'font-semibold text-obsidian' : 'font-medium text-slate'}`}>{label}</span>
-    </a>)
-}
-function BottomNav({ view }) {
-  const current = view === 'create' ? 'create' : 'markets'
-  return (
-    <nav aria-label="Primary" className="fixed inset-x-0 bottom-0 z-40 border-t border-obsidian/10 bg-white md:hidden" style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}>
-      <div className="mx-auto grid max-w-md grid-cols-3">{NAV_ITEMS.map(([name, label, href, ms]) => <NavItem key={name} name={name} label={label} href={href} ms={ms} active={name === current} />)}</div>
-    </nav>)
+    <div className="relative">
+      <button onClick={() => setOpen(o => !o)} aria-haspopup="dialog" aria-expanded={open}
+        className="flex items-center gap-2 rounded-full bg-paper py-1.5 pl-2.5 pr-3 font-mono text-xs transition hover:ring-1 hover:ring-obsidian/30 sm:py-2 sm:pl-3 sm:pr-4 sm:text-sm">
+        <span className={`h-2 w-2 shrink-0 rounded-full ${ok ? 'bg-lime ring-1 ring-obsidian/30' : 'bg-amber-500'}`} />
+        <span>{short(wallet.address)}</span>
+        <span className="hidden text-slate sm:inline">· {bal} GNOT</span>
+        <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true" className={`transition ${open ? 'rotate-180' : ''}`}><path d="M1 3l4 4 4-4" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" /></svg>
+      </button>
+      {open && <>
+        <button aria-label="Close wallet menu" onClick={() => setOpen(false)} className="fixed inset-0 z-40 cursor-default bg-obsidian/20 sm:bg-transparent" />
+        <div role="dialog" aria-label="Wallet" className="fixed inset-x-3 top-16 z-50 rounded-2xl border border-obsidian/10 bg-white p-2 text-left shadow-xl sm:absolute sm:inset-x-auto sm:right-0 sm:top-full sm:mt-2 sm:w-80">
+          <div className="px-3 pb-1 pt-2 text-xs text-slate">Adena wallet</div>
+          <button onClick={copy} className={row} title="Copy address">
+            <span className="min-w-0 break-all font-mono text-[13px]">{wallet.address}</span>
+            <span className="shrink-0 rounded-full border border-obsidian/15 px-2.5 py-1 text-xs">{copied ? 'Copied' : 'Copy'}</span>
+          </button>
+          <div className="mx-3 my-1 flex items-end justify-between gap-3 border-t border-obsidian/10 pt-3 pb-2">
+            <div><div className="text-xs text-slate">Balance</div>
+              <div className="display mt-0.5 text-3xl" style={{ fontVariantNumeric: 'tabular-nums' }}>{bal}<span className="ml-1.5 font-mono text-xs font-normal normal-case tracking-normal text-slate">GNOT</span></div></div>
+            <button onClick={doRefresh} disabled={!!busy} className="rounded-full border border-obsidian/15 px-3 py-1.5 text-xs transition hover:border-obsidian disabled:opacity-50">{busy === 'refresh' ? 'Refreshing…' : 'Refresh'}</button>
+          </div>
+          <div className="mx-3 border-t border-obsidian/10 py-3">
+            <div className="flex items-center justify-between gap-3 text-sm">
+              <div><div className="text-xs text-slate">Network</div>
+                <div className="mt-0.5 font-mono text-[13px]">{wallet.chainId || 'unknown'}</div></div>
+              <span className={`rounded-full px-2.5 py-1 text-xs ${ok ? 'bg-lime/30' : 'bg-amber-100 text-amber-900'}`}>{ok ? 'Connected' : 'Wrong network'}</span>
+            </div>
+            <button onClick={doSwitch} disabled={ok || !!busy} className="mt-3 w-full rounded-full bg-lime px-4 py-2.5 text-sm font-semibold text-obsidian transition hover:brightness-95 active:scale-[.98] disabled:cursor-not-allowed disabled:bg-paper disabled:text-slate disabled:active:scale-100">
+              {busy === 'switch' ? 'Switching…' : ok ? `On ${CHAIN_ID || 'configured network'}` : `Switch to ${CHAIN_ID}`}</button>
+          </div>
+          <button onClick={() => { setOpen(false); disconnect() }} className={`${row} mt-1 border-t border-obsidian/10 font-medium text-red-700 hover:bg-red-50`}>Disconnect</button>
+        </div>
+      </>}
+    </div>)
 }
 
-function Header({ view, wallet, net, connect, switchNet, err }) {
+function Header({ view, wallet, net, connect, switchNet, refresh, disconnect, err }) {
   const tabs = [['markets', 'Markets'], ['create', 'Create a Cribb']]
   const bad = wallet && net && !net.ok
   return (
     <header className="sticky top-0 z-40 border-b border-obsidian/10 bg-white" style={{ paddingTop: 'env(safe-area-inset-top)' }}>
       <div className="mx-auto flex h-14 max-w-7xl items-center gap-3 px-4 md:h-16 md:gap-4 md:px-8">
         <a href="#/" className="display text-xl md:text-2xl">Cribb</a>
-        <nav className="ml-2 hidden gap-1 md:flex">{tabs.map(([k, l]) => (
-          <a key={k} href={`#/app/${k}`} className={`rounded-full px-3 py-1.5 text-[13px] font-medium transition ${view === k || (k === 'markets' && view === 'vault') ? 'bg-obsidian text-white' : 'text-slate hover:bg-paper hover:text-obsidian'}`}>{l}</a>))}</nav>
-        <span className="hidden whitespace-nowrap rounded-full border border-obsidian/15 px-3 py-1 font-mono text-[11px] text-slate sm:inline">{CHAIN_ID || 'network not configured'} testnet</span>
-        <div className="ml-auto min-w-0 text-right">
-          {wallet ? <span className="block max-w-full truncate rounded-full bg-paper px-3 py-1.5 font-mono text-xs sm:px-4 sm:py-2 sm:text-sm">{wallet.address.slice(0, 6)}…{wallet.address.slice(-4)} · {wallet.balance == null ? '—' : formatUnits(wallet.balance, 6, 2)} GNOT</span>
+        <nav className="ml-2 hidden gap-1 md:flex">{[...tabs.map(([k, l]) => [`#/app/${k}`, l, view === k || (k === 'markets' && view === 'vault')]), ['#/docs', 'Docs', false]].map(([h, l, on]) => (
+          <a key={h} href={h} className={`rounded-full px-3 py-1.5 text-[13px] font-medium transition ${on ? 'bg-obsidian text-white' : 'text-slate hover:bg-paper hover:text-obsidian'}`}>{l}</a>))}</nav>
+        <span className="hidden whitespace-nowrap rounded-full border border-obsidian/15 px-3 py-1 font-mono text-[11px] text-slate lg:inline">{CHAIN_ID || 'network not configured'} testnet</span>
+        <div className="ml-auto flex min-w-0 items-center gap-1 text-right">
+          {wallet ? <WalletMenu wallet={wallet} net={net} switchNet={switchNet} refresh={refresh} disconnect={disconnect} />
             : <Btn onClick={connect} className="!px-4 !py-2 !text-[13px]">Connect Adena</Btn>}
+          <MenuButton top="top-[calc(3.5rem+env(safe-area-inset-top))]" active={view === 'create' ? 'create' : 'markets'} />
         </div>
       </div>
       {(err || bad) && <div role="alert" className="bg-amber-50 px-4 py-2 text-center text-xs text-amber-900 sm:text-sm">{bad ? net.message : err}{bad && net.reason === 'wallet' && <button onClick={switchNet} className="ml-3 underline">Switch network</button>}</div>}
@@ -124,8 +154,8 @@ function Header({ view, wallet, net, connect, switchNet, err }) {
 
 const Oracle = ({ m }) => <span className={`shrink-0 whitespace-nowrap rounded-full px-2.5 py-1 font-sans text-xs ${m.tripped ? 'bg-red-100 text-red-800' : m.paused || !m.hasPrice ? 'bg-amber-100 text-amber-900' : 'bg-lime/30'}`}>{oracleLabel(m)}</span>
 
-function Markets({ markets, state }) {
-  const [q, setQ] = useState('')
+function Markets({ markets, state, initialQ = '' }) {
+  const [q, setQ] = useState(initialQ)
   const rows = markets.filter(m => m.sym.toLowerCase().includes(q.trim().toLowerCase()))
   const sum = k => markets.reduce((a, m) => a + m[k], 0)
   const none = markets.length === 0
@@ -364,6 +394,8 @@ export default function AppShell({ route }) {
 
   const refreshWallet = useCallback(async (acct) => {
     try {
+      const off = (() => { try { return localStorage.getItem(OFF_KEY) === '1' } catch { return false } })()
+      if (off && !acct) { setNet(null); return setWallet(null) }   // user disconnected in-app: don't silently reconnect
       const a = acct || await adenaConnectQuiet()
       if (!a) return setWallet(null)
       const v = await validateNetwork(a); setNet(v)
@@ -373,10 +405,12 @@ export default function AppShell({ route }) {
     } catch { setWallet(null) }
   }, [])
   const connect = async () => {
-    try { setErr(''); await refreshWallet(await adenaConnect()) }
+    try { setErr(''); try { localStorage.removeItem(OFF_KEY) } catch {} await refreshWallet(await adenaConnect()) }
     catch (e) { setWallet(null); setErr(e instanceof WalletError ? e.message : `Wallet error: ${e.message}`) }
   }
   const switchNet = async () => { try { await refreshWallet(await switchToConfiguredNetwork()) } catch (e) { setErr(e.message) } }
+  // Adena has no programmatic "revoke site access", so disconnect is app-side: forget the account and don't auto-reconnect.
+  const disconnect = () => { try { localStorage.setItem(OFF_KEY, '1') } catch {} setWallet(null); setNet(null); setErr('') }
   useEffect(() => { refreshWallet() }, [refreshWallet])
   useEffect(() => onWalletChange(() => refreshWallet()), [refreshWallet])
 
@@ -396,11 +430,10 @@ export default function AppShell({ route }) {
   return (
     <div className="min-h-svh bg-paper">
       {terms && <Terms onOk={() => { try { sessionStorage.setItem('cribb-terms', '1') } catch {} setTerms(false) }} />}
-      <Header view={view} wallet={wallet} net={net} connect={connect} switchNet={switchNet} err={err} />
+      <Header view={view} wallet={wallet} net={net} connect={connect} switchNet={switchNet} refresh={() => refreshWallet()} disconnect={disconnect} err={err} />
       <main className="mx-auto max-w-7xl px-4 py-6 md:px-8 md:py-10">
-        {view === 'create' ? <Create wallet={wallet} net={net} /> : view === 'vault' && m ? <Vault key={m.id} m={m} wallet={wallet} net={net} refreshWallet={() => refreshWallet()} refreshMarkets={loadMarkets} /> : <Markets markets={mk.list} state={mk} />}
+        {view === 'create' ? <Create wallet={wallet} net={net} /> : view === 'vault' && m ? <Vault key={m.id} m={m} wallet={wallet} net={net} refreshWallet={() => refreshWallet()} refreshMarkets={loadMarkets} /> : <Markets key={parts[3] || ''} markets={mk.list} state={mk} initialQ={view === 'markets' && parts[3] ? decodeURIComponent(parts[3]) : ''} />}
       </main>
-      <footer className="break-all px-4 pb-[calc(6rem+env(safe-area-inset-bottom))] text-center font-mono text-[11px] text-slate md:pb-8 md:text-xs">{REALM}</footer>
-      <BottomNav view={view} />
+      <footer className="break-all px-4 pb-[calc(2rem+env(safe-area-inset-bottom))] text-center font-mono text-[11px] text-slate md:text-xs">{REALM}</footer>
     </div>)
 }

@@ -1,50 +1,314 @@
 # Cribb Finance
 
-Permissionless, isolated GNOT lending markets on Gno.land: lenders supply native `ugnot`, borrowers post GRC20 collateral, each market has its own risk parameters, accounting and oracle state.
+### The permissionless credit layer for Gno.land.
 
-> **UNAUDITED. NOT PRODUCTION READY. NOT SAFE FOR REAL FUNDS. NOT DEPLOYED.**
-> The only intended target is the Gno.land **Onyx testnet** (`onyx-1`). Never use this code on mainnet or with real funds. A successful testnet deployment or test is not evidence of financial safety.
+**Cribb Finance** is a Gno-native protocol for permissionless, isolated lending markets. It enables anyone to create a lending market for a registered GRC20 token, allowing holders to borrow native GNOT against their collateral without selling their tokens.
 
-> **Known open risk — oracle (deliberately deferred).** The reporter-based oracle is a trust assumption; first-price and price-manipulation risks remain; a thin quorum can cause denial of service; oracle failures can block borrowing, withdrawals and liquidations. It has not been changed and its improvement is deferred until testnet testing. Details: `contracts/SECURITY_NOTES.md`.
+Cribb gives every new token, DAO, and DeFi application in the Gno.land ecosystem a potential path to on-chain credit from day one.
 
-## Layout
+<details>
+<summary>Project status</summary>
 
-| Path | What it is |
-|---|---|
-| `contracts/p/g1faxqz4h5ydulcswfjpykka8umdemmcgj006slm/cribb` | Pure package (types and math) → on-chain `gno.land/p/g1faxqz4…006slm/cribb` |
-| `contracts/r/g1faxqz4h5ydulcswfjpykka8umdemmcgj006slm/cribb` | Realm (engine, oracle, GRC20 adapter, views) → on-chain `gno.land/r/g1faxqz4…006slm/cribb`; imports the pure package |
-| `contracts/p/nt`, `contracts/p/moul`, `contracts/r/nt`, `contracts/r/test` | Vendored upstream packages and test token realms: **local test scaffolding only, never deployed** |
-| `contracts/tools` | Verification helpers (manifest, static checks, mutation tests, source-unchanged check) |
-| `frontend/` | React/Vite app (reads via JSON views, wallet via Adena) |
-| `DEPLOYMENT_ONYX.md` | Onyx testnet preflight findings, exact commands, verification checklist, recovery |
-| `STAGE_B_REPORT.md`, `README_STAGE_B.md` | Stage B delivery report (with a documentation-finalization update) and quick start |
-| `contracts/STAGE_A_FINAL_AUDIT.md`, `INTEGRATION_REPORT_M03_v2.md`, `contracts/docs/milestone-01/` | **Historical** records, kept unchanged |
+**Deployed:** Gno.land Onyx Testnet (`onyx-1`)
+**Status:** Working testnet implementation
+**Security:** Unaudited — not production-ready
+**Network:** Testnet only. Do not use real funds.
 
-## Architecture (short)
+</details>
 
-The pure package holds stateless types and math. The realm holds all state; entry points authenticate, build an environment and call the engine, and panic on any error. Collateral moves through `gno.land/r/nt/grc20reg/v0` with the **Cribb realm address** as spender (`RealmAddress()`). Full description: `contracts/ARCHITECTURE.md`.
+---
 
-## Setup and tests
+## The Problem
 
-Requires Gno **v1.8.0** (`gno` on PATH, `GNOROOT` set to the v1.8.0 source), Python 3, Node 18+.
+New token projects need liquidity and utility. But launching a token does not automatically give holders access to credit.
 
-```
+In an emerging ecosystem like Gno.land, projects may have to wait for lending infrastructure, rely on centralized decisions, or encourage holders to sell their tokens when they need liquidity.
+
+Existing lending designs can also expose unrelated markets to shared liquidity and accounting risks.
+
+Gno.land needs an open credit primitive that is permissionless, composable, and designed around isolated risk.
+
+## The Solution
+
+Cribb introduces isolated lending markets native to Gno.land.
+
+Each market pairs native GNOT liquidity with a specific GRC20 collateral asset. Lenders supply GNOT to earn interest, while borrowers deposit collateral to borrow GNOT.
+
+Each market maintains its own risk parameters, liquidity accounting, reserves, and oracle state.
+
+**The result:** permissionless access to credit, with market-specific risk designed to limit the impact of failures in individual markets.
+
+## Why Cribb Matters to Gno.land
+
+### 1. Instant utility for new GRC20 tokens
+
+Any eligible registered GRC20 token can become the collateral asset of a dedicated Cribb market.
+
+- **Liquidity without selling:** Token holders can borrow GNOT against their assets instead of immediately selling them on a DEX.
+- **Permissionless market creation:** Builders do not need to wait for a central authority to approve a new market.
+- **Day-one financial utility:** New tokens can potentially gain a lending use case as soon as suitable market infrastructure and pricing are available.
+
+### 2. Isolated risk, reduced systemic contagion
+
+Every Cribb market maintains independent liquidity and accounting.
+
+- Market-specific reserves and debt accounting.
+- Independent risk parameters.
+- Market-specific oracle state.
+- Separate collateral and borrowing relationships.
+
+This architecture is designed to contain market-level failures rather than expose every market to one shared pool of risk. Isolation does not eliminate smart-contract, oracle, or ecosystem-wide risks.
+
+### 3. A composable primitive for other builders
+
+Cribb is designed to be infrastructure other Gno.land applications can build on.
+
+Its architecture separates stateless financial logic from persistent realm state and exposes JSON views for integrations.
+
+Potential integrations include:
+
+- Yield aggregators.
+- Leveraged vaults.
+- DAO treasury management tools.
+- Automated liquidation bots.
+- Other Gno-native DeFi applications.
+
+### 4. An open-source reference implementation
+
+Cribb contributes a practical implementation of lending-market infrastructure to the Gno.land ecosystem.
+
+The project includes Gno unit tests, mutation testing, static checks, architecture documentation, and explicit security notes.
+
+---
+
+## How It Works
+
+Cribb is designed for permissionless participation. You do not have to be a lender to create a market, and you do not have to create a market to participate in lending or borrowing.
+
+1. **Create a market:** Anyone can create a dedicated market for an eligible registered GRC20 collateral token by configuring its risk parameters. Creating a market does not require you to supply liquidity.
+2. **Supply GNOT (optional):** Users who want to provide liquidity can deposit native GNOT into a market and earn interest from borrowing activity. Supplying is completely optional. A market can exist before anyone supplies liquidity, and other users can supply GNOT whenever they choose.
+3. **Deposit collateral:** Users who want to borrow approve the Cribb realm to access their eligible GRC20 tokens and deposit collateral into the relevant market.
+4. **Borrow GNOT:** Borrowers can borrow available GNOT against their deposited collateral, subject to the market's collateral requirements, oracle price, risk parameters, and available liquidity.
+5. **Repay:** Borrowers can repay their outstanding debt, including accrued interest.
+6. **Withdraw:**
+   - **Lenders:** Withdraw available supplied GNOT, subject to market liquidity and protocol rules.
+   - **Borrowers:** Withdraw collateral when their remaining position satisfies the protocol's health requirements.
+
+Interest accrues according to each market's utilization-based interest-rate model.
+
+**Two independent ways to participate:** Supply GNOT to earn lending yield, or deposit GRC20 collateral to access GNOT credit. You can also simply create a market and let others participate.
+
+---
+
+## Architecture
+
+Cribb uses a Gno-native package and realm architecture.
+
+| Component                    | Responsibility                                                                    |
+| ---------------------------- | --------------------------------------------------------------------------------- |
+| Pure package (`p/.../cribb`) | Stateless financial logic, types, calculations, and accounting primitives         |
+| Realm (`r/.../cribb`)        | Persistent market state, user operations, oracle state, and protocol entry points |
+| GRC20 adapter                | Collateral approval and transfer integration                                      |
+| JSON views                   | Read-only market, position, and oracle information                                |
+| Frontend                     | React/Vite application with Adena wallet integration                              |
+
+### On-chain packages
+
+**Pure package**
+
+`gno.land/p/g1faxqz4h5ydulcswfjpykka8umdemmcgj006slm/cribb`
+
+**Realm**
+
+`gno.land/r/g1faxqz4h5ydulcswfjpykka8umdemmcgj006slm/cribb`
+
+**Network:** Gno.land Onyx Testnet (`onyx-1`)
+
+---
+
+## Tech Stack
+
+- **Blockchain:** Gno.land
+- **Smart contracts:** Gno
+- **Frontend:** React, Vite, JavaScript
+- **Wallet:** Adena
+- **Token standard:** GRC20
+- **Testing:** GnoVM tests, Python verification scripts, frontend tests
+- **Network:** Onyx testnet
+
+---
+
+## Verification and Testnet Status
+
+Cribb has progressed beyond a frontend mockup. Its contracts have been deployed to Onyx and its main lending lifecycle has been exercised through the frontend.
+
+### Verification results
+
+| Check                       |       Result |
+| --------------------------- | -----------: |
+| Pure package Gno unit tests |    32 passed |
+| Realm Gno unit tests        |    60 passed |
+| Mutation tests              | 16/16 caught |
+| Static verification checks  |       Passed |
+| Frontend tests              |       Passed |
+| Vite production build       |       Passed |
+
+### Tested on-chain lifecycle
+
+- GNOT supply.
+- GNOT withdrawal.
+- GRC20 collateral approval.
+- Collateral deposit.
+- GNOT borrowing.
+- Debt repayment.
+- Collateral withdrawal.
+
+These results demonstrate testnet functionality, not financial security or production readiness.
+
+---
+
+## Screenshots
+
+Product screenshots and the testnet walkthrough will be added here.
+
+| Markets                  | Create a Cribb           |
+| ------------------------ | ------------------------ |
+| *Screenshot coming soon* | *Screenshot coming soon* |
+
+| Supply and Borrow        | Position Details         |
+| ------------------------ | ------------------------ |
+| *Screenshot coming soon* | *Screenshot coming soon* |
+
+---
+
+## Running Locally
+
+### Requirements
+
+- Gno v1.8.0
+- Go environment configured for Gno
+- Python 3
+- Node.js 18+
+- npm
+- Adena wallet for frontend testnet interactions
+
+### Verify the contracts
+
+```bash
 cd contracts
+
 python tools/verify_manifest.py
 python tools/verify_source_unchanged.py
-gno test -v ./p/g1faxqz4h5ydulcswfjpykka8umdemmcgj006slm/cribb     # expect ok, 32 PASS
-gno test -v ./r/g1faxqz4h5ydulcswfjpykka8umdemmcgj006slm/cribb     # expect ok, 60 PASS
+
+gno test -v ./p/g1faxqz4h5ydulcswfjpykka8umdemmcgj006slm/cribb
+
+gno test -v ./r/g1faxqz4h5ydulcswfjpykka8umdemmcgj006slm/cribb
+
 python tools/stage_b_checks.py static
-python tools/stage_b_checks.py mutate                              # 16/16 mutants caught
-cd ../frontend && npm ci && npm test && npx vite build
+python tools/stage_b_checks.py mutate
 ```
 
-Windows (CMD) specifics: `contracts/VERIFY_WINDOWS.md`. Do not use `gno test ./...` as the pass criterion.
+### Run the frontend
 
-## Deployment
+```bash
+cd frontend
 
-Testnet only; see `DEPLOYMENT_ONYX.md`. In short: verify → simulate (`-simulate only`) → deploy the **pure package first**, wait until it is `live`, then the realm → verify with read-only queries. The deployer key must be the address `g1faxqz4h5ydulcswfjpykka8umdemmcgj006slm` (namespace owner and hard-coded initial admin). Signing happens only on your machine with `gnokey`; never share a key or seed phrase.
+npm ci
+npm test
+npx vite build
+npm run dev
+```
 
-## Status and verification
+### Frontend environment
 
-Verified locally (Linux, Gno v1.8.0) and, as reported by the owner, independently on Windows. Not verified: Onyx's deployed `grc20reg` API, on-chain rollback of failed token moves, `vm/qeval` envelope on a live node, Adena flows. Not audited by any third party.
+Create a local `.env` file in `frontend/`:
+
+```env
+VITE_GNO_CHAIN_ID=onyx-1
+VITE_GNO_RPC_URL=https://rpc.onyx.testnets.gno.land:443
+VITE_REALM=gno.land/r/g1faxqz4h5ydulcswfjpykka8umdemmcgj006slm/cribb
+VITE_REALM_ADDR=g1034fzcz844r57zdg7zvtaupy7k7s6cydut5vz2
+```
+
+Never commit private keys, wallet credentials, seed phrases, or local environment files.
+
+For deployment and Windows-specific instructions, see:
+
+- `DEPLOYMENT_ONYX.md`
+- `contracts/VERIFY_WINDOWS.md`
+
+---
+
+## Security and Known Limitations
+
+**Cribb is unaudited and is not safe for real funds.**
+
+The protocol is an experimental testnet implementation. A successful deployment and passing tests do not establish financial safety.
+
+Important limitations include:
+
+- **Oracle trust assumptions:** The reporter-based oracle introduces trust and manipulation risks.
+- **Oracle availability:** A thin reporter quorum or oracle failure can affect borrowing, withdrawals, and liquidations.
+- **Liquidation verification:** Liquidation behavior requires further dedicated testing.
+- **External token integration:** GRC20 registry and transfer behavior must be validated against the relevant deployed implementations.
+- **Production readiness:** Independent security auditing, additional adversarial testing, and operational safeguards are still required.
+
+Read `contracts/SECURITY_NOTES.md` before interacting with the protocol.
+
+Do not use Cribb with real assets or on mainnet.
+
+---
+
+## Roadmap
+
+Cribb's long-term vision is to become a unified credit and liquidity layer for the Gno.land ecosystem, connecting token creation, liquidity provisioning, lending, and automated DeFi strategies.
+
+| Status      | Milestone                                                                                                                                                                                                 |
+| ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Completed   | Core isolated lending engine and financial logic                                                                                                                                                          |
+| Completed   | Onyx testnet deployment                                                                                                                                                                                   |
+| Completed   | Permissionless market creation and oracle setup                                                                                                                                                           |
+| Completed   | Frontend wallet integration and lending lifecycle                                                                                                                                                         |
+| In progress | Security review and additional adversarial testing                                                                                                                                                        |
+| Planned     | Dedicated liquidation testing and oracle improvements                                                                                                                                                     |
+| Planned     | **NoSwap oracle integration:** Integrate NoSwap market data and pricing infrastructure to strengthen collateral price discovery and reduce reliance on the initial reporter-based oracle model            |
+| Planned     | **Unified token launch and liquidity:** Enable builders to launch GRC20 tokens and access Cribb market creation and liquidity provisioning from one interface                                             |
+| Planned     | **Launch-to-lending experience:** Connect token launches, immediate liquidity provisioning, and lending market creation so new projects can move from token creation to financial utility in one place   |
+| Planned     | **Intent-based interactions:** Allow users to express financial goals, such as supplying liquidity, borrowing, or managing positions, through simplified intent-based workflows                           |
+| Planned     | **Agentic DeFi actions:** Introduce user-authorized agents that can monitor positions, identify opportunities, and execute permitted actions such as supplying, repaying, or managing collateral          |
+| Planned     | External developer integrations, SDKs, and composable DeFi applications                                                                                                                                   |
+| Planned     | Independent security audit and production-readiness work                                                                                                                                                  |
+
+### The long-term vision
+
+**Launch. Supply. Borrow. Automate.**
+
+Cribb aims to give Gno.land builders a single place to launch tokens, establish liquidity, create lending markets, and access credit.
+
+Instead of treating token launches, liquidity, and lending as disconnected activities, Cribb's vision is to connect them into one composable financial experience.
+
+Agentic actions and intent-based interactions will extend this experience by allowing users to authorize automated workflows while retaining control over their assets and permissions.
+
+All roadmap items are planned capabilities, not claims about currently deployed functionality.
+
+---
+
+## Contributing
+
+Cribb is an open-source project. Contributions, reviews, bug reports, and integration ideas from the Gno.land community are welcome.
+
+Before proposing changes to financial logic or deployed contracts, review the architecture and security documentation.
+
+Please report security vulnerabilities responsibly rather than publishing exploitable details.
+
+---
+
+## License
+
+Cribb Finance is released under the MIT License. See [`LICENSE`](LICENSE).
+
+---
+
+**Built for Gno.land.**
+
+*Permissionless markets. Isolated risk. Composable credit.*

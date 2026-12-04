@@ -1,0 +1,1 @@
+{"marketId":"1","user":"g1frj8re42c8n3ftngce8qw0r58nnmfgqnew8tc9","asOfHeight":"133","accrued":true,"supplyShares":"0","supplyAssets":"0","borrowShares":"0","debtAssets":"0","collateral":"0","priceUsable":true,"collateralValue":"0","maxAdditionalBorrow":"0","healthFactorWad":"18446744073709551615","liquidatable":false,"liquidationMaxRepay":null}

@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 300" role="img" aria-labelledby="title desc">
+  <title id="title">Cribb Finance</title>
+  <desc id="desc">Geometric shelter and doorway emblem beside the Cribb Finance wordmark.</desc>
+  <g transform="translate(0 0)">
+
+  <path d="M24 105 L128 45 L232 105 L232 205 L188 230 L188 130 L128 95 L68 130 L68 230 L24 205 Z" fill="#17191C"/>
+  <path d="M84 145 L128 120 L172 145 L172 230 L148 230 L148 159 L128 147 L108 159 L108 230 L84 230 Z" fill="#555B62"/>
+  <path d="M116 178 L128 171 L140 178 L140 230 L116 230 Z" fill="#B7F34A"/>
+
+  </g>
+  <g fill="#17191C">
+    <text x="285" y="172" font-family="Geist, Manrope, Inter, Arial, sans-serif" font-size="126" font-weight="750" letter-spacing="-7">Cribb</text>
+    <text x="295" y="226" font-family="Geist, Inter, Arial, sans-serif" font-size="29" font-weight="600" letter-spacing="18">FINANCE</text>
+  </g>
+  <rect x="476" y="45" width="17" height="17" rx="2" fill="#B7F34A"/>
+</svg>

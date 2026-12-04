@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" role="img" aria-labelledby="title">
+  <title id="title">Cribb Finance icon</title>
+  <g>
+
+  <path d="M24 105 L128 45 L232 105 L232 205 L188 230 L188 130 L128 95 L68 130 L68 230 L24 205 Z" fill="#17191C"/>
+  <path d="M84 145 L128 120 L172 145 L172 230 L148 230 L148 159 L128 147 L108 159 L108 230 L84 230 Z" fill="#555B62"/>
+  <path d="M116 178 L128 171 L140 178 L140 230 L116 230 Z" fill="#B7F34A"/>
+
+  </g>
+</svg>

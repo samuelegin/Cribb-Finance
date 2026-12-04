@@ -1,0 +1,8 @@
+limb mirror vs big-int: 9168 cases OK
+donation: attacker shares 1000000 victim shares 1
+victim in 1000000 out 500000 attacker in 1000000000001 out 500000250000
+liq partial (90000000, 47250000, 90000000, 52750000)
+liq requested small (10000000, 5250000, 170000000, 94750000)
+liq insufficient (19047619, 10000000, 160952381, 0)
+liq dust collateral (1, 1, 9, 0)
+liq dust debt (1700, 892, 0, 108)

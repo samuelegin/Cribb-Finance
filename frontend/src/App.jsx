@@ -192,5 +192,5 @@ export default function App() {
     const f = () => { setH(window.location.hash); window.scrollTo(0, 0) }
     window.addEventListener('hashchange', f); return () => window.removeEventListener('hashchange', f)
   }, [])
-  return h.startsWith('#/app') ? <AppShell route={h} /> : h.startsWith('#/docs') ? <Docs /> : <Landing />
+  return h.startsWith('#/app') ? <AppShell route={h} /> : h.startsWith('#/docs') ? <Docs route={h} /> : <Landing />
 }

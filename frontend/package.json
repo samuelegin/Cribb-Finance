@@ -7,11 +7,12 @@
     "dev": "vite",
     "build": "vite build && node scripts/seo.mjs",
     "preview": "vite preview",
-    "test": "node --test tests/lib.test.mjs tests/render.test.mjs tests/abi-vs-realm.test.mjs tests/views.test.mjs"
+    "test": "node --test tests/lib.test.mjs tests/render.test.mjs tests/abi-vs-realm.test.mjs tests/views.test.mjs tests/curve.test.mjs"
   },
   "dependencies": {
     "react": "^18.3.1",
-    "react-dom": "^18.3.1"
+    "react-dom": "^18.3.1",
+    "recharts": "^2.15.4"
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.0.0",

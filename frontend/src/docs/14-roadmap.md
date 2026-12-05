@@ -20,7 +20,7 @@ The table below separates what exists in the source code today from what does no
 | Administration (reporters, pause, oracle recovery, two-step admin handover) | Implemented, single admin key |
 | GRC20 collateral adapter and JSON read-only views | Implemented |
 | Frontend with Adena wallet, market list, market creation and market pages | Implemented |
-| NoSwap integration, token launch, intents, agents, SDK | No code exists; all are planned |
+| GnoSwap integration, token launch, intents, agents, SDK | No code exists; all are planned |
 | Independent audit | Not completed |
 
 Cribb remains under active development. Roadmap items represent planned improvements, not necessarily completed or currently available features.
@@ -74,9 +74,9 @@ The current oracle already provides a median price, staleness checks, a quorum r
 
 These improvements aim to make market pricing more reliable and transparent.
 
-## 14.4 NoSwap Integration
+## 14.4 GnoSwap Integration
 
-Cribb plans to explore integration with NoSwap as an additional source of market pricing.
+Cribb plans to explore integration with GnoSwap as an additional source of market pricing.
 
 Potential capabilities include:
 
@@ -86,7 +86,7 @@ Potential capabilities include:
 - Improving price availability
 - Reducing reliance on a single reporting source
 
-NoSwap integration is planned. No NoSwap code exists in the repository, and it should not be interpreted as a currently active feature.
+GnoSwap integration is planned. No GnoSwap code exists in the repository, and it should not be interpreted as a currently active feature.
 
 ## 14.5 Liquidation Improvements
 

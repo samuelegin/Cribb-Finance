@@ -180,9 +180,9 @@ If several reporters use the same data source or infrastructure, their reports a
 
 Oracle security depends on more than the number of reporters. Independence, data quality, operational security and monitoring all matter.
 
-## 8.9 Planned NoSwap Integration
+## 8.9 Planned GnoSwap Integration
 
-Cribb's roadmap includes integrating NoSwap as an oracle improvement.
+Cribb's roadmap includes integrating GnoSwap as an oracle improvement.
 
 The intended direction is to widen the protocol's pricing infrastructure and improve access to market prices.
 
@@ -193,7 +193,7 @@ Potential benefits include:
 - Less dependence on manually coordinated reporting.
 - Better support for additional collateral markets.
 
-NoSwap integration is planned. It is not a deployed or operational part of Cribb. Until it is implemented, tested and verified, the reporter-based oracle described on this page is the current design.
+GnoSwap integration is planned. It is not a deployed or operational part of Cribb. Until it is implemented, tested and verified, the reporter-based oracle described on this page is the current design.
 
 ## 8.10 Oracle Configuration for Market Creators
 
@@ -236,6 +236,6 @@ Cribb's current oracle uses administrator-authorized reporters, a per-market quo
 
 These mechanisms support the protocol's risk calculations but add availability and trust assumptions. A stale, tripped or under-reported oracle blocks borrowing, collateral withdrawal and liquidation, while leaving supply, repayment and collateral deposits available.
 
-NoSwap integration is planned as a future improvement. Until it is implemented and verified, evaluate each market against the limits of the reporter-based system.
+GnoSwap integration is planned as a future improvement. Until it is implemented and verified, evaluate each market against the limits of the reporter-based system.
 
 Cribb remains experimental software on the Gno.land Onyx testnet and has not undergone an independent security audit.

@@ -197,7 +197,7 @@ The realm uses oracle information when evaluating collateral values and borrowin
 
 Oracle availability and correctness are critical to the protocol. Incorrect, delayed, manipulated, or unavailable prices can affect borrowing and position-health calculations.
 
-NoSwap integration is planned as a future oracle improvement. It is not part of the currently available live oracle system.
+GnoSwap integration is planned as a future oracle improvement. It is not part of the currently available live oracle system.
 
 ## 6.10 JSON Read-Only Views
 

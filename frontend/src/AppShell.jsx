@@ -5,13 +5,15 @@ import { WalletError, getAccount, connect as adenaConnect, validateNetwork, swit
 import { GAPS, MAX_U64, validTokenKey } from './lib/abi.js'
 import { Unavailable, realmStatus, fetchMarkets, fetchPosition, fetchRealmAddress, previewShares, nativeBalance, writeTx, approveCollateral, capabilities } from './lib/cribb.js'
 import { parseUnits, formatUnits } from './lib/units.js'
+import { rateAt } from './lib/curve.js'
+import RateCurve from './RateCurve.jsx'
 
 const pct = n => n == null ? '—' : `${(n * 100).toFixed(1)}%`
 const f2 = n => Number.isFinite(n) ? n.toLocaleString('en-US', { maximumFractionDigits: 2 }) : '—'
 const go = h => { window.location.hash = h }
 // Stage B realm: MarketJSON supplies the full RiskConfig, so rate/LTV are real. Against a Stage A realm (Render only)
 // those fields stay undefined and render as "—" (hasCfg).
-const rate = (m, u) => u <= m.kink ? m.base + m.sl * (u / m.kink) : m.base + m.sl + m.sh * ((u - m.kink) / (1 - m.kink))
+const rate = rateAt
 const norm = m => ({ ...m, supplied: Number(m.totalSupplyAssets) / 1e6, borrowed: Number(m.totalBorrowAssets) / 1e6 })
 const hasCfg = m => m.kink != null && m.base != null
 const stats = m => { const u = m.supplied ? Math.min(1, m.borrowed / m.supplied) : (m.borrowed > 0 ? 1 : 0), b = hasCfg(m) ? rate(m, u) : null
@@ -205,18 +207,6 @@ function Markets({ markets, state, initialQ = '' }) {
     </div>)
 }
 
-function Curve({ m }) {
-  const { u } = stats(m), W = 320, H = 150, max = rate(m, 1)
-  const pts = Array.from({ length: 51 }, (_, i) => `${(i / 50) * W},${H - (rate(m, i / 50) / max) * (H - 10) - 5}`).join(' ')
-  return (
-    <svg viewBox={`0 0 ${W} ${H}`} className="w-full" role="img" aria-label="Interest rate curve">
-      <polyline points={pts} fill="none" stroke="#11151C" strokeWidth="2" />
-      <line x1={m.kink * W} x2={m.kink * W} y1="0" y2={H} stroke="#4A515D" strokeDasharray="4 4" />
-      <circle cx={u * W} cy={H - (rate(m, u) / max) * (H - 10) - 5} r="5" fill="#B8F328" stroke="#11151C" strokeWidth="2" />
-      <text x={m.kink * W - 4} y="12" textAnchor="end" fontSize="10" fill="#4A515D" fontFamily="JetBrains Mono">kink {pct(m.kink)}</text>
-    </svg>)
-}
-
 function Vault({ m, wallet, net, refreshWallet, refreshMarkets }) {
   const [pos, setPos] = useState({ status: 'idle' })       // on-chain position via PositionJSON
   const [tab, setTab] = useState('Supply'), [out, setOut] = useState(false), [amt, setAmt] = useState(''), [borrower, setBorrower] = useState('')
@@ -302,7 +292,7 @@ console.log('[Cribb submit]', { tab, out, writeKey, amount: String(units), marke
                 {v && !v.priceUsable && <p className="mt-4 text-sm text-slate">No usable oracle price right now, so health factor and borrowing power are not shown.</p>}</>
             })()}</Card>
           <Card><h2 className="display text-2xl sm:text-3xl">Interest rate curve</h2>
-            {hasCfg(m) ? <><div className="mt-3"><Curve m={m} /></div><div className="font-mono text-xs text-slate sm:text-sm">Utilization {pct(s.u)} · Borrow {pct(s.b)} · Supply {pct(s.s)}</div></>
+            {hasCfg(m) ? <><div className="mt-3"><RateCurve m={m} u={s.u} /></div><div className="font-mono text-xs text-slate sm:text-sm">Utilization {pct(s.u)} · Borrow {pct(s.b)} · Supply {pct(s.s)}</div></>
               : <><div className="mt-3 font-mono text-xs text-slate sm:text-sm">Utilization {pct(s.u)} (from supplied/borrowed totals)</div><p className="mt-2 text-sm text-slate">Rate curve unavailable: this realm does not export the market configuration (Stage A realm).</p></>}</Card>
         </div>
         <Card className="h-fit">

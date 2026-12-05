@@ -96,9 +96,9 @@ No independent security audit has been completed.
 
 No. Cribb is experimental testnet software. Users should not deposit assets of real-world value.
 
-### Is NoSwap integrated?
+### Is GnoSwap integrated?
 
-NoSwap integration is planned. No NoSwap code exists in the repository, and it is not an active feature.
+GnoSwap integration is planned. No GnoSwap code exists in the repository, and it is not an active feature.
 
 ### Who sets the price used for collateral?
 

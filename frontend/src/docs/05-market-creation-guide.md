@@ -157,7 +157,7 @@ Before launching a market, verify that:
 
 Cribb currently uses a reporter-based oracle design. Oracle correctness, reporter availability, and resistance to manipulation remain important trust assumptions.
 
-NoSwap oracle integration is planned but should not be considered a currently available feature.
+GnoSwap oracle integration is planned but should not be considered a currently available feature.
 
 ## 5.6 Initial Market Setup
 

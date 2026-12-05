@@ -129,7 +129,7 @@ When the oracle has no usable price (none yet, stale, below quorum, or tripped),
 - Unhealthy positions cannot be liquidated until a usable price returns.
 - If the administrator removes reporters, or reporters stop reporting, the same effects follow.
 
-NoSwap integration is planned. It is not a current risk control.
+GnoSwap integration is planned. It is not a current risk control.
 
 ## 9.7 Smart Contract Risk
 
@@ -235,7 +235,7 @@ Cribb is experimental and under active development. Important limitations includ
 - Deployment is limited to the Gno.land Onyx testnet.
 - The protocol has not had an independent security audit.
 - The oracle is reporter-based, with a single administrator controlling the reporter registry.
-- NoSwap integration is planned, not live.
+- GnoSwap integration is planned, not live.
 - Liquidation behaviour needs further dedicated verification, and there is no liquidation preview.
 - The GRC20 registry integration was tested locally. Its behaviour against the registry on Onyx should be confirmed.
 - External collateral tokens add risk the protocol cannot control.

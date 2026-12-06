@@ -8,7 +8,7 @@ Companion documents: `REPORTERS.md` (registry, queries, preparation steps), `../
 > `api.gnoswap.io` reflects GnoSwap on the mainnet chain. A token with the same path on Onyx is a different asset with its own (or no) liquidity. Do not describe these prices as verified Onyx market prices. Requires `ACCEPT_MAINNET_REFERENCE=true`. GnoSwap itself calls TWAP prices informational only.
 
 ## Everything is disabled until a human establishes these facts
-`assets.json` ships with **no enabled asset** and every value null. The config loader refuses to start an asset unless all of the following are filled in, and the run refuses any mismatch with the live market.
+`assets.json` ships with **no enabled asset** and every value null. With zero enabled assets the updater logs `{"status":"IDLE","reason":"No assets enabled"}` and exits 0: it needs no quote/liquidity settings, API paths, RPC, reporter or wallet secrets, and it never fetches prices, connects to Onyx or signs. As soon as one asset is enabled, every validation below applies and the run fails closed. The config loader refuses to start an asset unless all of the following are filled in, and the run refuses any mismatch with the live market.
 1. **Source path** (`sourcePath`): the token `path` exactly as the GnoSwap API returns it. The API path and the Onyx registry key are different identifiers and are configured separately (`sourcePath` vs `tokenKey`).
 2. **Onyx token key** (`tokenKey`): the grc20reg key `<realm path>.<SYMBOL>` of the GNS token **on Onyx**, equal to the market's `tokenPath`.
 3. **Intended asset**: a human confirms that Onyx token is the asset meant (not a look-alike).

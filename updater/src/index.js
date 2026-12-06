@@ -1,7 +1,4 @@
 import { loadConfig } from './config.js'
-import { makeChain } from './chain.js'
-import { makeSigner } from './signer.js'
-import { run, REFERENCE_DISCLOSURE } from './run.js'
 
 const json = o => JSON.stringify(o, (_, v) => (typeof v === 'bigint' ? v.toString() : v))
 const unhealthy = []
@@ -15,14 +12,22 @@ async function alert(url, body) {
 let cfg
 try {
   cfg = loadConfig()
+  if (cfg.idle) {
+    // Nothing enabled: no price fetch, no Onyx connection, no signer, no transaction. A healthy no-op.
+    log({ status: cfg.status, reason: cfg.reason })
+    process.exit(0)
+  }
   // Hard deadline: a hung run must exit, otherwise Railway skips every following cron execution.
   setTimeout(() => { console.error(json({ status: 'UNHEALTHY', reason: 'RUN_TIMEOUT' })); process.exit(2) }, cfg.timeoutMs).unref()
+  // Loaded only once something is enabled: the idle path never imports the chain client, price fetcher or wallet SDK.
+  const { makeChain } = await import('./chain.js')
+  const { run, REFERENCE_DISCLOSURE } = await import('./run.js')
   let signer = null
   if (!cfg.dryRun) {
+    const { makeSigner } = await import('./signer.js')
     signer = await makeSigner(cfg)
     if (signer.address !== cfg.reporter) throw new Error('REPORTER_MNEMONIC does not match REPORTER_ADDRESS')
   }
-  if (!cfg.assets.length) throw new Error('No enabled assets in assets.json')
   const summary = await run({ cfg, signer, log, chain: makeChain(cfg) })
   log({ status: 'SUMMARY', dryRun: cfg.dryRun, referencePrice: REFERENCE_DISCLOSURE, ...summary })
   if (summary.errors) await alert(cfg.webhook, { text: `Cribb oracle: ${summary.errors} unhealthy`, unhealthy })

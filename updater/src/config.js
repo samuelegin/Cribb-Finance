@@ -1,11 +1,24 @@
 import { readFileSync } from 'node:fs'
 import { parseDecimal } from './price.js'
 
+export const IDLE_REASON = 'No assets enabled'
+
 export function loadConfig(env = process.env, read = p => readFileSync(p, 'utf8')) {
   const need = k => { const v = (env[k] || '').trim(); if (!v) throw new Error(`Missing env ${k}`); return v }
   const int = (k, d) => { const v = env[k] || d; if (!/^[1-9]\d*$/.test(String(v))) throw new Error(`Invalid ${k}`); return Number(v) }
   const file = JSON.parse(read(env.ASSETS_FILE || new URL('../assets.json', import.meta.url)))
+  if (!Array.isArray(file.assets)) throw new Error('assets.json: assets must be an array')
+  // `enabled` must be an explicit boolean on every entry: a missing or malformed value ("true", 1, null) is a config
+  // error, never silently read as disabled (that would hide an operator's intent to enable an asset).
+  file.assets.forEach((a, i) => {
+    if (a === null || typeof a !== 'object' || Array.isArray(a) || typeof a.enabled !== 'boolean') {
+      throw new Error(`assets[${i}]${typeof a?.tokenKey === 'string' ? ` (${a.tokenKey})` : ''}: enabled must be true or false`)
+    }
+  })
   const assets = file.assets.filter(a => a.enabled === true)
+  // Nothing enabled: nothing to price, so no quote/liquidity settings, API paths, RPC or reporter/wallet secrets are
+  // needed or even read. Returned before any other validation; the caller must not fetch, connect or sign.
+  if (!assets.length) return { idle: true, status: 'IDLE', reason: IDLE_REASON, assets: [] }
   const text = v => typeof v === 'string' && v.trim().length > 0
   // `liquidity` is undocumented by GnoSwap. Enabling an asset is an operator attestation that its meaning was
   // established (README "Liquidity"); the code cannot verify that, it only refuses to run without it.
@@ -36,7 +49,7 @@ export function loadConfig(env = process.env, read = p => readFileSync(p, 'utf8'
   const dryRun = env.DRY_RUN !== 'false'
   const requireSoleReporter = env.REQUIRE_SOLE_REPORTER !== 'false'
   return {
-    assets, quote: file.quote, chainId, freshnessMode, dryRun, requireSoleReporter,
+    idle: false, assets, quote: file.quote, chainId, freshnessMode, dryRun, requireSoleReporter,
     rpcUrl: need('RPC_URL'), realm: need('REALM'), reporter: need('REPORTER_ADDRESS'),
     mnemonic: dryRun ? null : need('REPORTER_MNEMONIC'),
     maxSeriesAgeSec: int('MAX_SERIES_AGE_SECONDS', 15300), maxBlockAgeSec: int('MAX_BLOCK_AGE_SECONDS', 120),

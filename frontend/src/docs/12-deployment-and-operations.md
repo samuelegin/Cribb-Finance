@@ -425,3 +425,7 @@ The pure package and persistent realm provide the on-chain lending infrastructur
 Reliable deployment requires correct network configuration, contract verification, wallet integration, frontend build checks, and continued operational monitoring.
 
 The current deployment targets Gno.land Onyx testnet and should be treated as experimental rather than production-ready.
+
+## Automated oracle updater (experimental, not yet deployed)
+
+An off-chain cron job in `updater/` can submit GnoSwap ORACLE-grade TWAP prices through the existing reporter mechanism. It sends nothing by default, uses mainnet GnoSwap data as a reference, and cannot verify the observation time of a price. On-chain oracle rules are unchanged. See `updater/README.md`.

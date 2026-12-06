@@ -310,3 +310,12 @@ Cribb Finance is released under the MIT License. See [`LICENSE`](LICENSE).
 **Built for Gno.land.**
 
 *Permissionless markets. Isolated risk. Composable credit.*
+
+
+## Automated oracle updater (experimental, not yet deployed)
+
+An off-chain cron job in `updater/` can submit GnoSwap ORACLE-grade TWAP prices through the existing reporter mechanism. It sends nothing by default (`DRY_RUN=true`), has no asset enabled, and cannot verify the observation time of a price. On-chain oracle rules are unchanged.
+
+> **Mainnet reference price — not Onyx-native market pricing.** The GnoSwap API reflects mainnet. These prices are not verified Onyx market prices.
+
+The on-chain market price is the **median of all fresh registered reporters**, so a second reporter (for example the admin wallet) changes it. See `updater/README.md` and `updater/REPORTERS.md`; contract changes are only proposed in `contracts/PROPOSAL_MARKET_RISK_CAPS.md`.

@@ -1,0 +1,49 @@
+import { readFileSync } from 'node:fs'
+import { parseDecimal } from './price.js'
+
+export function loadConfig(env = process.env, read = p => readFileSync(p, 'utf8')) {
+  const need = k => { const v = (env[k] || '').trim(); if (!v) throw new Error(`Missing env ${k}`); return v }
+  const int = (k, d) => { const v = env[k] || d; if (!/^[1-9]\d*$/.test(String(v))) throw new Error(`Invalid ${k}`); return Number(v) }
+  const file = JSON.parse(read(env.ASSETS_FILE || new URL('../assets.json', import.meta.url)))
+  const assets = file.assets.filter(a => a.enabled === true)
+  const text = v => typeof v === 'string' && v.trim().length > 0
+  // `liquidity` is undocumented by GnoSwap. Enabling an asset is an operator attestation that its meaning was
+  // established (README "Liquidity"); the code cannot verify that, it only refuses to run without it.
+  const liq = (a, label) => {
+    if (!parseDecimal(a.minLiquidity)) throw new Error(`${label}: set minLiquidity`)
+    const p = a.liquidityPolicy
+    if (!p || !['meaning', 'evidence', 'verifiedBy', 'verifiedAt'].every(k => text(p[k]))) throw new Error(`${label}: liquidityPolicy (meaning, evidence, verifiedBy, verifiedAt) is required`)
+    if (!text(a.sourcePath)) throw new Error(`${label}: set sourcePath (the path exactly as the GnoSwap API returns it)`)
+  }
+  liq(file.quote, 'quote')
+  for (const a of assets) {
+    liq(a, a.tokenKey)
+    if (!text(a.tokenKey)) throw new Error('asset: set tokenKey (the Onyx registry key used by the market)')
+    // Onyx facts a human must establish before enabling; the updater additionally compares tokenKey and decimals with the market on every run.
+    const v = a.onyxVerification
+    if (!v || !['checkedBy', 'checkedAt', 'intendedAsset'].every(k => text(v[k])) || v.tokenKey !== a.tokenKey || v.decimals !== a.decimals || v.marketCollateralMatches !== true) {
+      throw new Error(`${a.tokenKey}: onyxVerification (tokenKey, decimals, marketCollateralMatches=true, intendedAsset, checkedBy, checkedAt) must match this asset`)
+    }
+    if (![a.marketId, a.decimals, a.minChangeBps].every(Number.isInteger) || !/^\d+$/.test(a.minPrice ?? '') || !/^\d+$/.test(a.maxPrice ?? '')) throw new Error(`${a.tokenKey}: set marketId, decimals, minChangeBps, minPrice, maxPrice`)
+  }
+  if (new Set(assets.map(a => a.marketId)).size !== assets.length) throw new Error('Duplicate marketId')
+  const chainId = need('CHAIN_ID')
+  if (!['onyx-1', 'dev'].includes(chainId)) throw new Error('Testnet only: CHAIN_ID must be onyx-1 (or dev for local runs)')
+  // api.gnoswap.io reflects the mainnet chain, not Onyx. The operator must accept that explicitly.
+  if (env.ACCEPT_MAINNET_REFERENCE !== 'true') throw new Error('Set ACCEPT_MAINNET_REFERENCE=true to price testnet markets from mainnet GnoSwap data')
+  const freshnessMode = env.FRESHNESS_MODE || 'strict'
+  if (!['strict', 'series-heartbeat'].includes(freshnessMode)) throw new Error('Invalid FRESHNESS_MODE')
+  const dryRun = env.DRY_RUN !== 'false'
+  const requireSoleReporter = env.REQUIRE_SOLE_REPORTER !== 'false'
+  return {
+    assets, quote: file.quote, chainId, freshnessMode, dryRun, requireSoleReporter,
+    rpcUrl: need('RPC_URL'), realm: need('REALM'), reporter: need('REPORTER_ADDRESS'),
+    mnemonic: dryRun ? null : need('REPORTER_MNEMONIC'),
+    maxSeriesAgeSec: int('MAX_SERIES_AGE_SECONDS', 15300), maxBlockAgeSec: int('MAX_BLOCK_AGE_SECONDS', 120),
+    runIntervalBlocks: BigInt(int('RUN_INTERVAL_BLOCKS', 100)),
+    maxMarketPriceAgeBlocks: BigInt(int('MAX_MARKET_PRICE_AGE_BLOCKS', 720)), maxMarketJumpBps: BigInt(int('MAX_MARKET_JUMP_BPS', 2000)),
+    timeoutMs: int('RUN_TIMEOUT_SECONDS', 120) * 1000,
+    gasWanted: int('GAS_WANTED', 30000000), gasFee: int('GAS_FEE_UGNOT', 1000000), maxDeposit: int('MAX_DEPOSIT_UGNOT', 1000000),
+    webhook: (env.ALERT_WEBHOOK_URL || '').trim(),
+  }
+}

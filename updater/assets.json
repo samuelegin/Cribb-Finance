@@ -1,0 +1,28 @@
+{
+  "_readme": "Nothing here is enabled. Every null/UNVERIFIED value must be established by a human against the live sources named in updater/README.md before enabling. Candidate values are hints only; the code never reads keys that start with an underscore.",
+  "quote": {
+    "sourcePath": null,
+    "_candidateSourcePath": "gno.land/r/gnoland/wugnot  (UNVERIFIED: copy the exact `path` from the live GnoSwap API response)",
+    "minLiquidity": null,
+    "liquidityPolicy": { "meaning": null, "evidence": null, "verifiedBy": null, "verifiedAt": null }
+  },
+  "assets": [
+    {
+      "enabled": false,
+      "_status": "DISABLED. Unresolved: (1) exact GNS GRC20 key on Onyx, (2) it is the intended asset, (3) decimals on Onyx, (4) market exists with this collateral, (5) meaning of GnoSwap `liquidity`, (6) GnoSwap API path.",
+      "sourcePath": null,
+      "_candidateSourcePath": "gno.land/r/gnoswap/gns  (UNVERIFIED: the API's own spelling of the path)",
+      "tokenKey": null,
+      "_candidateTokenKey": "gno.land/r/gnoswap/gns.GNS  (UNVERIFIED on Onyx: must equal the market's tokenPath, a grc20reg key)",
+      "marketId": null,
+      "decimals": null,
+      "_candidateDecimals": "6  (UNVERIFIED on Onyx)",
+      "minLiquidity": null,
+      "liquidityPolicy": { "meaning": null, "evidence": null, "verifiedBy": null, "verifiedAt": null },
+      "onyxVerification": { "tokenKey": null, "decimals": null, "marketCollateralMatches": null, "intendedAsset": null, "checkedBy": null, "checkedAt": null },
+      "minPrice": null,
+      "maxPrice": null,
+      "minChangeBps": 50
+    }
+  ]
+}

@@ -213,3 +213,8 @@ Cribb is being built toward that vision incrementally, with protocol correctness
 ---
 
 **Related documentation:** Introduction · Protocol Concepts · Oracle System · Risk Framework · Developer Integration
+
+## Oracle automation status
+
+- Implemented, not deployed: GnoSwap TWAP updater (`updater/`).
+- Planned: on-chain caps on market oracle parameters, a source observation timestamp, independent reporters.

@@ -18,7 +18,34 @@ const norm = m => ({ ...m, supplied: Number(m.totalSupplyAssets) / 1e6, borrowed
 const hasCfg = m => m.kink != null && m.base != null
 const stats = m => { const u = m.supplied ? Math.min(1, m.borrowed / m.supplied) : (m.borrowed > 0 ? 1 : 0), b = hasCfg(m) ? rate(m, u) : null
   return { u, b, s: b == null ? null : b * u, avail: Math.max(0, m.supplied - m.borrowed) } }
-const oracleLabel = m => m.tripped ? 'Tripped' : !m.hasPrice ? 'No price yet' : m.paused ? 'Paused' : 'Price set'
+import { oracleStatus } from './lib/oracleStatus.js'
+import { onChainLabel, sourceStatus, oracleActionBlock, REFERENCE_DISCLOSURE, REFERENCE_DETAIL } from './lib/sourceStatus.js'
+import { UPDATER_STATUS_URL } from './lib/config.js'
+const oracleLabel = m => onChainLabel(m, true) + (m.paused ? ' · Paused' : '')
+
+// Optional feed published by the updater operator. Without it (today: always) source health is "not reported".
+function useUpdaterReport() {
+  const [r, setR] = useState(null)
+  useEffect(() => {
+    if (!UPDATER_STATUS_URL) return
+    let live = true
+    fetch(UPDATER_STATUS_URL, { cache: 'no-store' }).then(x => (x.ok ? x.json() : null)).then(j => live && setR(j)).catch(() => live && setR(null))
+    return () => { live = false }
+  }, [])
+  return r
+}
+const SRC_TONE = { healthy: 'bg-lime/30', source_unavailable: 'bg-red-100 text-red-800', insufficient_liquidity: 'bg-amber-100 text-amber-900', report_stale: 'bg-paper text-slate', not_reported: 'bg-paper text-slate' }
+function OraclePanel({ m }) {
+  const src = sourceStatus(useUpdaterReport(), m.id)
+  const chainTone = m.tripped ? 'bg-red-100 text-red-800' : m.oracleUsable === true ? 'bg-lime/30' : 'bg-amber-100 text-amber-900'
+  return (
+    <div className="rounded-xl border border-obsidian/10 p-3 text-xs md:p-4" data-testid="oracle-panel">
+      <div className="flex flex-wrap items-center gap-2"><span className="text-slate">On-chain (authoritative):</span><span className={`rounded-full px-2.5 py-1 ${chainTone}`}>{onChainLabel(m)}</span></div>
+      <div className="mt-2 flex flex-wrap items-center gap-2"><span className="text-slate">Updater source:</span><span className={`rounded-full px-2.5 py-1 ${SRC_TONE[src.state]}`}>{src.label}</span></div>
+      <p className="mt-3 font-semibold">{REFERENCE_DISCLOSURE}</p>
+      <p className="mt-1 text-slate">{REFERENCE_DETAIL} Repayment does not depend on the oracle or its source.</p>
+    </div>)
+}
 
 const ICONS = { GNOT: 'gnot.svg', wUGNOT: 'wugnot.svg', GNS: 'gns.svg', USDC: 'usdc.png', USDT: 'usdt.png', PERUN: 'perun.svg', GNOMIC: 'gnomic.svg', GNOMI: 'gnomi.svg' }
 function TokenIcon({ s, size = 32 }) {
@@ -154,7 +181,7 @@ function Header({ view, wallet, net, connect, switchNet, refresh, disconnect, er
     </header>)
 }
 
-const Oracle = ({ m }) => <span className={`shrink-0 whitespace-nowrap rounded-full px-2.5 py-1 font-sans text-xs ${m.tripped ? 'bg-red-100 text-red-800' : m.paused || !m.hasPrice ? 'bg-amber-100 text-amber-900' : 'bg-lime/30'}`}>{oracleLabel(m)}</span>
+const Oracle = ({ m }) => <span className={`shrink-0 whitespace-nowrap rounded-full px-2.5 py-1 font-sans text-xs ${m.tripped ? 'bg-red-100 text-red-800' : m.paused || m.oracleUsable !== true ? 'bg-amber-100 text-amber-900' : 'bg-lime/30'}`}>{oracleLabel(m)}</span>
 
 function Markets({ markets, state, initialQ = '' }) {
   const [q, setQ] = useState(initialQ)
@@ -230,7 +257,7 @@ function Vault({ m, wallet, net, refreshWallet, refreshMarkets }) {
   // Supply/withdraw/borrow guards come from the realm's Preview* views (0.5% tolerance). Liquidation has no preview view,
   // so it is sent with minCollateralOut 0 only after the user acknowledges it (GAPS.liquidationGuard).
   const needsAck = writeKey === 'liquidate'
-  const bad = !ready ? (wallet ? 'Wrong network' : 'Connect Adena first') : !caps[writeKey] ? 'Realm function unavailable'
+  const bad = !ready ? (wallet ? 'Wrong network' : 'Connect Adena first') : !caps[writeKey] ? 'Realm function unavailable' : oracleActionBlock(writeKey, m) ? oracleActionBlock(writeKey, m)
     : m.paused && ['supply', 'withdraw', 'borrow', 'depositCollateral', 'withdrawCollateral'].includes(writeKey) && writeKey !== 'withdraw' ? 'Market is paused'
     : m.badDebt > 0n && ['supply', 'borrow', 'depositCollateral'].includes(writeKey) ? 'Market carries bad debt'
     : !(units && units > 0n) ? 'Enter an amount'
@@ -264,13 +291,14 @@ console.log('[Cribb submit]', { tab, out, writeKey, amount: String(units), marke
   }
   const inp = 'w-full rounded-xl border border-obsidian/15 bg-white px-4 py-3 font-mono text-base outline-none transition focus:border-obsidian focus:ring-2 focus:ring-lime'
   const dash = '—'
-  const chips = [...(hasCfg(m) ? [`Max LTV ${pct(m.ltv)}`, `Liq. threshold ${pct(m.liq)}`, `Liq. bonus ${pct(m.bonus)}`, `Kink ${pct(m.kink)}`] : ['Risk parameters not exposed by realm']), m.price != null ? `Price ${m.price} (oracle ${m.oracleUsable === false ? 'unusable' : m.oracleUsable ? 'fresh' : 'unchecked'})` : 'No oracle price yet',
+  const chips = [...(hasCfg(m) ? [`Max LTV ${pct(m.ltv)}`, `Liq. threshold ${pct(m.liq)}`, `Liq. bonus ${pct(m.bonus)}`, `Kink ${pct(m.kink)}`] : ['Risk parameters not exposed by realm']), m.price != null ? `Price ${m.price} (on-chain oracle ${m.oracleUsable === false ? 'not usable' : m.oracleUsable ? 'usable' : 'unchecked'}; reference data)` : 'No oracle price yet',
     m.paused && 'PAUSED', m.badDebt > 0n && `Bad debt ${formatUnits(m.badDebt, 6)} GNOT`, `Collateral ${m.path}`].filter(Boolean)
   return (
     <div className="space-y-5 md:space-y-6">
       <a href="#/app/markets" className="inline-block py-1 text-sm text-slate hover:text-obsidian">← Markets</a>
       <div className="min-w-0"><div className="flex items-center gap-3 md:gap-4"><Pair a={m.sym} b="GNOT" size={36} /><div className="min-w-0"><div className="font-mono text-xs text-slate">Isolated chamber #{m.id}</div><h1 className="display break-words text-3xl sm:text-4xl md:text-5xl">{m.sym} / GNOT</h1></div></div>
-        <div className="mt-3 flex flex-wrap gap-1.5 font-mono text-[11px] sm:gap-2 sm:text-xs">{chips.map(t => <span key={t} className="max-w-full break-all rounded-full border border-obsidian/15 px-2.5 py-1 sm:px-3">{t}</span>)}</div></div>
+        <div className="mt-3 flex flex-wrap gap-1.5 font-mono text-[11px] sm:gap-2 sm:text-xs">{chips.map(t => <span key={t} className="max-w-full break-all rounded-full border border-obsidian/15 px-2.5 py-1 sm:px-3">{t}</span>)}</div>
+        <div className="mt-3"><OraclePanel m={m} /></div></div>
       <div className="grid gap-5 md:gap-6 lg:grid-cols-3">
         <div className="min-w-0 space-y-5 md:space-y-6 lg:col-span-2">
           <Card><h2 className="display text-2xl sm:text-3xl">Market</h2>

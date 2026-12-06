@@ -12,3 +12,4 @@ export const configProblems = () => [
   !CHAIN_ID && 'VITE_GNO_CHAIN_ID is not set (Onyx chain id).',
   !RPC && 'VITE_GNO_RPC_URL is not set (Onyx RPC endpoint).',
 ].filter(Boolean)
+export const UPDATER_STATUS_URL = (env.VITE_UPDATER_STATUS_URL || "").trim() // optional JSON feed from the updater; absent = source health "not reported"

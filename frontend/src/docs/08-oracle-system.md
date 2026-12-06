@@ -239,3 +239,16 @@ These mechanisms support the protocol's risk calculations but add availability a
 GnoSwap integration is planned as a future improvement. Until it is implemented and verified, evaluate each market against the limits of the reporter-based system.
 
 Cribb remains experimental software on the Gno.land Onyx testnet and has not undergone an independent security audit.
+
+
+## Automated oracle updater (experimental, not yet deployed)
+
+An off-chain cron job in `updater/` can submit GnoSwap ORACLE-grade TWAP prices through the existing reporter mechanism. It sends nothing by default, uses mainnet GnoSwap data as a reference, and cannot verify the observation time of a price. On-chain oracle rules are unchanged. See `updater/README.md`.
+
+## 8.x Price source disclosure and status
+
+**Mainnet reference price — not Onyx-native market pricing.** Where prices are posted by Cribb's automated updater, they come from GnoSwap's public API, which reflects the mainnet chain, not Onyx. A token with the same path on Onyx is a different asset. These prices are not verified Onyx market prices, and the app cannot verify the source of any price a reporter submits. The updater is experimental, not deployed, and sends nothing unless an operator enables it.
+
+The market price is the median of all fresh prices from registered reporters. It is not the latest reporter's price, and a quorum of 1 means at least one fresh reporter, not exactly one.
+
+The market page shows two separate indications: the **on-chain oracle** (usable, stale, tripped, or no price, which is what the realm itself enforces) and the **updater source** (healthy, source unavailable, insufficient liquidity). Source status appears only when an updater status report is available and recent; otherwise it reads "not reported (unverified)". A source failure never disables repayment or any other action: when the on-chain price is stale or tripped the realm itself blocks borrowing, collateral withdrawal and liquidation, while repayment, collateral deposit and lender withdrawal do not need a price.

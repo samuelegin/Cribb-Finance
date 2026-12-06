@@ -1,0 +1,45 @@
+# Cribb oracle updater: pre-Onyx review and corrections
+
+Nothing was deployed, registered, changed or broadcast. No network access to Onyx, `api.gnoswap.io` or Railway was available in this session; every statement about those systems is either from the repository, from public documentation I fetched (cited), or marked **unverified**.
+
+## 1. Findings and fixes
+
+| # | Finding | Action |
+|---|---|---|
+| 1 | The updater confirmed only its own observation and that the oracle was usable. The market price is a median of all fresh registered reporters, so that proves nothing about the aggregate. | New `src/verify.js`: reads `OracleJSON` at our observation's height, re-derives the aggregate with the contract's exact rules, cross-checks freshness against the contract's own `fresh` flags, then requires not tripped, `priceHeight == our height`, `price == expected median`, `usable == true`, and market price == intended price. Details and failure codes in `updater/README.md`. |
+| 1b | Bug found by the simulator while writing tests: `OracleJSON` returns `fresh:null` for a registered reporter with no observation; my first cross-check treated that as a disagreement. Fixed (null with no observation = not fresh). |
+| 1c | **Design decision to confirm:** a submission that the contract aggregates correctly but whose median differs from the intended price (competing fresh reporter) is reported **not CONFIRMED** (`AGGREGATE_DIVERGES_FROM_INTENDED`). That matches the sole-reporter demo policy; relax it if you want multi-reporter operation. |
+| 2 | Registry is global; admin wallet is a registered reporter; quorum 1 means "at least one fresh". `RemoveReporter` leaves the observation in storage and it counts again on re-add. `OracleJSON` cannot show unregistered leftovers. No getter for the current admin. | `updater/REPORTERS.md` (implications, queries, preparation steps). New preflight `COMPETING_FRESH_REPORTER` (`REQUIRE_SOLE_REPORTER`, default true) and a logged `projectedAggregate`. No Onyx state touched. |
+| 3 | Disclosure missing; one `tokenKey` field was used both as the GnoSwap API path and as the Onyx registry key (two different identifiers). | Disclosure "Mainnet reference price — not Onyx-native market pricing." added to the updater README, root README, docs page 08, every updater summary log (`referencePrice`) and every market page. `sourcePath` and `tokenKey` are now separate; enabling an asset requires an `onyxVerification` attestation (token key, decimals, market collateral match, intended asset, who/when). GNS stays **disabled**: none of the Onyx checks could be done here. `ACCEPT_MAINNET_REFERENCE=true` requirement kept. |
+| 4 | `liquidity` is not documented by GnoSwap. The TWAP docs (docs.gnoswap.io/references/twap) mention a "TVL threshold" only for pool grading. A third-party report (gnoverse/gnoscope PR #423, 2026-09-29) found just five pools on mainnet and pool observation cardinality 1 (on-chain consult = spot tick at that time). | Meaning **unverified**. Setting renamed `minLiquidity` (units unknown), logs `liquidityRaw`, no claim of a TVL check; missing/non-decimal/zero rejected; no substitute field; enabling requires a filled `liquidityPolicy` with evidence. Documented in the README. |
+| 5 | `createMarket` only validates age != 0 and jump in (0, 10000]; the frontend form allows any age and jump up to 100%. | `contracts/PROPOSAL_MARKET_RISK_CAPS.md`: ~8-line realm check in `createMarket`, effects on existing markets and redeploy compatibility, assessment of `InvalidatePrice` (optional; admin-only if added). **Not implemented.** |
+| 6 | UI knew only on-chain usability and called it "Healthy"/"fresh". | New `frontend/src/lib/sourceStatus.js` and a market-page panel: on-chain (usable / stale / tripped / no price) separate from updater source (healthy / source unavailable / insufficient liquidity / not reported). Source is "not reported (unverified)" unless a fresh, well-formed report exists; a stale "healthy" report is not shown as healthy. Borrow guard is now a pure function; repayment is never gated by oracle or source (tested). **No producer of the status feed exists**, so today the UI always says "not reported". |
+| 7 | Root `package.json` is present (name, private, `engines.node 22.x`) and sufficient for Node detection; a clean-tree simulation (root files + `updater/` + `frontend/src/lib`) installs, passes all updater tests and starts. Every file named in the updater instructions exists. Gas defaults: `GAS_WANTED=30000000`, `GAS_FEE_UGNOT=1000000` (1 GNOT per update) are unmeasured. `signer.js` verified correct: funds `undefined`, deposit in `max_deposit` (a wrong slot would trip the realm's no-attached-coins guard). | Gas budget guidance in the README (measure with `-simulate only` and `auth/gasprice`; I did not change the defaults because the real min gas price is unknown, but `.env.example` now says not to operate with them). `DRY_RUN=true` default, no keys anywhere, no log of secrets unchanged. |
+
+Pre-existing, not mine: `contracts/tools/verify_manifest.py` already reports 4 EXTRA files in the supplied archive (`derive_wugnot.go`, `onyx_grc20reg_*.txt`, `wugnot_addr.gno`); my proposal adds one more doc. No listed file changed; `verify_source_unchanged.py`: OK (76 files). `STAGE_B_REPORT.md` still names `INTEGRATION_REPORT.md` (file is `INTEGRATION_REPORT_M03_v2.md`).
+
+## 2. New tests and results
+- Updater: 8 -> **26 pass, 0 fail**. New (`test/aggregate.test.mjs`, `test/sim.mjs` simulator ported from `oracle.gno`, independent of `verify.js`): median vectors from the Gno tests; freshness boundary; one fresh reporter; two fresh with different prices (not confirmed, aggregate 245000000000); two with equal prices (confirmed); three conflicting where ours is the middle (confirmed) and where two others outvote us (not confirmed); unregistered reporter ignored; removed-then-re-added revival; stale reporter; competing-reporter preflight; quorum-2 broadcast that does not aggregate; broadcast that trips the breaker; client error but tx landed (confirmed from chain state) and not landed; every `verifyAggregate` failure code on tampered state; projected aggregate; config gates (shipped `assets.json` enables nothing; liquidity attestation, Onyx verification, separate paths).
+- Mutation check of `verify.js`: 8 mutants (rounding, both freshness bounds, authorization filter, future-height filter, price comparison, tripped check) each caught.
+- Frontend: **57 pass, 0 fail**; `vite build` OK. 6 new tests cover disclosure wording, "not reported", stale reports, labels, and that repayment is never blocked.
+- Not run: Gno tests (no contract change), live Onyx, live GnoSwap API, browser rendering of the new panel (compiled and type-free JSX only; look at it once).
+
+## 3. Remaining blockers
+1. **Liquidity meaning unverified**; no defensible floor. Asset must stay disabled.
+2. **GNS on Onyx unverified**: key, intended asset, decimals, market, and the API's own path spelling (`sourcePath`).
+3. **Freshness**: API gives no observation time; `strict` rejects everything, `series-heartbeat` is a weaker proxy that you must accept explicitly.
+4. **"ORACLE grade" is not proven manipulation-resistant** (third-party observation above); needs checking with GnoSwap.
+5. Competing reporters: admin wallet is registered; its observation must be confirmed stale.
+6. `qeval` output envelope never confirmed on a live Onyx node (existing parser note); Onyx block time and min gas price unknown (`maxPriceAgeBlocks`, `RUN_INTERVAL_BLOCKS`, fee).
+7. On-chain caps and `InvalidatePrice` need a realm redeploy decision; until then the markets are unprotected on chain from long max age / wide jump bands.
+8. No updater status feed producer; no low-balance alert; simulator is my port of the Gno logic, not the GnoVM.
+9. Single admin key, unaudited, existing reporter-trust limits (see `contracts/SECURITY_NOTES.md`).
+
+## 4. Read-only Onyx queries before deployment
+See the table in `updater/REPORTERS.md` ("Read-only queries"): `/status`, `MarketCount()`, `MarketJSON(id, H)`, `OracleJSON(id, H)`, `RealmAddress()`, `auth/accounts`, `bank/balances`, `auth/gasprice`, `grc20reg` `qrender` and `Get("<key>")`, with `H` = current height.
+
+## 5. Manual steps to prepare the dedicated reporter
+See "Manual steps" in `updater/REPORTERS.md` (new key, read-only snapshot, capped faucet funding, `AddReporter -simulate only` rehearsal, admin call only after approval, `OracleJSON` confirmation, dry-run for a week, written approval before `DRY_RUN=false`, `RemoveReporter` kept ready).
+
+## 6. Ready for a controlled Onyx dry run?
+**Not as shipped, and not for live submission.** As shipped it exits at config load (nothing enabled), by design. A read-only dry run (sends nothing, `DRY_RUN=true`) becomes reasonable once an operator fills `assets.json` with verified values, confirms the admin observation is stale, and explicitly chooses `FRESHNESS_MODE=series-heartbeat`. Live submissions should wait for blockers 1-5.

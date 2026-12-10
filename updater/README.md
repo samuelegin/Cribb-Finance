@@ -64,3 +64,55 @@ Markets show two separate things: the on-chain oracle state (usable / stale / tr
 
 ## Tests
 `npm test` in this folder (mocks and simulator, no network). Frontend: `npm test` in `frontend/`.
+
+## Units (decimals guard)
+
+The realm values collateral as `amount * price / (10^collateralDecimals * 1e6)`. The updater's price is
+`tokenUsd / gnotUsd * 1e12`, i.e. "per WHOLE token" of whatever the price SOURCE calls a whole token. Those two
+agree only when the source's decimals equal the token's on-chain decimals. Every enabled asset therefore needs
+`sourceDecimals` (set by a human, equal to `decimals`); the loader refuses anything else and every run re-checks it
+(`SOURCE_DECIMALS_MISMATCH`).
+
+Known case: **wugnot has 0 decimals on Onyx** (1 unit = 1 ugnot), while a GNOT-denominated USD source quotes per
+10^6 ugnot. Pricing wugnot from such a source would submit 1000000000000 instead of the correct 1000000 (10^6 times too
+high). wugnot is a 1:1 wrapper, so its market price is the constant 1000000; do not enable it from a USD source.
+(Wrapper behaviour read from the Gno v1.8.0 source; the Onyx copy is UNVERIFIED until compared.)
+
+## On-chain TWAP (native GnoSwap observations) — shadow-only, reader not yet verified
+
+`source: "onchain-twap"` prices an asset from GnoSwap's own pool observations on Onyx instead of the mainnet-reference API.
+The API is not contacted when only on-chain assets are enabled, and `ACCEPT_MAINNET_REFERENCE` is not required for them.
+
+**Mechanism.** GnoSwap's pool realm keeps a ring buffer of observations (timestamp, running tick total). `Observe(path, [1800, 0])`
+returns the running tick total 30 minutes ago and now; their difference divided by 1800 is the arithmetic mean tick (rounded as in
+GnoSwap's `getTWAP`). Observations are written when a swap changes the tick and store the pre-swap tick (Test11 `swap.gno`; the
+deployed Onyx version is UNVERIFIED), so an idle pool's TWAP is simply its current price held steady.
+
+**Why `OracleConsult` alone is not enough.** It reruns the same arithmetic over the same observations. It cannot tell whether history
+covers the window. The updater therefore reads the initialized observation slots itself and requires
+`oldest <= now - lookback <= newest`, with the ring buffer ordered from `(index + 1) % cardinality` (oldest) to `index` (newest),
+uninitialized slots ignored, timestamps strictly increasing and not in the future, and the newest observation no older than
+`maxNewestAgeSec`. Then it calls `Observe`, derives the mean tick, and requires it to equal `OracleConsult` (a consistency check, not an
+independence check).
+
+**Price conversion.** token0 is wugnot (0 decimals, 1 unit = 1 ugnot), token1 the collateral. With `P = 1.0001^tick` (token1 units per
+token0 unit), Cribb price = `10^token1Decimals * 1e6 / P`, evaluated as an exact integer ratio and rounded down. For tick 13826 and 6
+decimals this is 250942644329 (about 0.2509 GNOT per GNS). token1 decimals come from the market (`collateralDecimals`, enforced by the
+realm on every operation). It is a GNOT-denominated ratio: no USD value is involved or invented.
+
+**A price is rejected when:** history does not cover the window; the newest observation is stale, in the future, or the cursor slot is
+uninitialized; observations are misordered or malformed; `Observe` and `OracleConsult` disagree; pool liquidity is below
+`minPoolLiquidity`; the mean tick differs from the spot tick by more than `maxSpotDivergenceTicks`; the price is outside
+`minPrice`/`maxPrice`, zero, or over uint64; it jumps beyond the market's limit versus the last accepted price; or any existing guard fires
+(reporter not registered, quorum, tripped breaker, competing fresh reporter, unsafe market config, token or decimals mismatch).
+
+**Required settings per asset** (`assets.json`, template included, disabled): `pool.path` (`<wugnot>:<collateral key>:<fee>`),
+`pool.lookbackSec`, `pool.maxNewestAgeSec`, `pool.minPoolLiquidity` (raw GnoSwap pool liquidity), `pool.maxSpotDivergenceTicks`
+(1 tick = 0.01%), and `pool.policy` documenting why these values are safe. Nothing is defaulted. Live submission also needs
+`DRY_RUN=false`, a funded reporter and a market for the asset (no GNS market exists on Onyx today).
+
+**Limits to state honestly.** The live pool reader (`chain.poolSnapshot`) is deliberately unimplemented: the `qeval` output format of
+`GetSlot0`, `GetObservationAt`, `Observe`, `OracleConsult` and `GetLiquidity` has not been captured, and a parser written without real
+output would be a guess. Run `python scripts/capture_pool_fixtures.py`, then add parsers tested against those files. A thin or idle pool
+can be moved cheaply and yields a price that only reflects its last trade; the thresholds above, not this code, decide whether that is
+acceptable. Not production-ready.

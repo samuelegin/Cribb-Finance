@@ -1,5 +1,13 @@
 # CHANGELOG
 
+## Phase 1 audit fix: debt-free collateral exit (CONTRACT CODE CHANGED, NOT DEPLOYED)
+
+- `engine.gno` `withdrawCollateral`: a position with **no debt** no longer requires an unpaused market or a usable oracle price. Before, an oracle outage (stopped updater, tripped breaker, lost quorum, never-priced market) or an administrator pause locked depositors' collateral even when they owed nothing. A position **with** debt is gated exactly as before (unpaused market, usable price, health factor >= 1 after the withdrawal).
+- New `r/.../cribb/fundsafety_test.gno` (5 tests): debt-free exit under stale / tripped / paused / paused+stale / lost-quorum oracle; exit after repay in a broken market; exit in a never-priced market; failed collateral transfer during a bad-debt liquidation leaves no residue; failed or fee-skimming deposit credits nothing and releases the lock. The three exit tests were run against the UNFIXED code first and failed.
+- Verified locally with the official Gno v1.8.0 binary: realm 65 PASS, 0 FAIL (was 60); `stage_b_checks.py mutate` 16/16 caught; two extra hand-made mutants of the fix caught. NOT redeployed: the Onyx realm still runs the previous code until you redeploy.
+- Frontend: `oracleActionBlock` now blocks collateral withdrawal and liquidation when the price is known to be unusable, and never blocks a debt-free collateral withdrawal. Deploy the realm fix BEFORE relying on that behaviour on chain.
+- `MANIFEST_STAGE_B_VERIFIED.sha256` is intentionally left as the historical reference; `verify_source_unchanged.py` now reports the changed files.
+
 ## Documentation finalization and Onyx deployment preparation (no contract or oracle code changed)
 
 - Added `../DEPLOYMENT_ONYX.md` (preflight findings, runbook, verification checklist), `../README.md` (project root), `tools/verify_source_unchanged.py`, `tools/make_deploy_staging.py` (optional, owner-approved fallback), and `MANIFEST_STAGE_B_VERIFIED.sha256` (the manifest as owner-verified on Windows; kept as the reference for source integrity).

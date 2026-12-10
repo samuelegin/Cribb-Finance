@@ -1,0 +1,3 @@
+height: 0
+data: (struct{(1796893774 int64),(54994154802 int64),("217371168476565816492770187181891759" string),(true bool)} gno.land/r/gnoswap/pool.Observation)
+(undefined)

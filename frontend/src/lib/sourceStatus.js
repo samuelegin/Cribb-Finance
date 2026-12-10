@@ -31,9 +31,20 @@ export function sourceStatus(report, marketId, nowMs = Date.now()) {
   return { state: e.state, label: LABEL[e.state], checkedAt: e.checkedAt }
 }
 
-/** Why an action is blocked, or null. Source health never blocks anything; only the realm's own price gate does,
- *  and only for the action that needs a price in the UI. Repay is never blocked by oracle or source state. */
-export function oracleActionBlock(writeKey, m) {
-  if (writeKey === 'borrow' && m.oracleUsable !== true) return `Borrowing blocked: oracle ${oracleStatus(m).toLowerCase()}`
-  return null
+/** Why an action is blocked, or null. Source health never blocks anything; only the realm's own price gate does.
+ *  The realm requires a usable on-chain price for exactly three actions: Borrow, WithdrawCollateral and Liquidate
+ *  (engine.gno: each calls oraclePrice before changing state and reverts without one). Repay, Supply, Withdraw
+ *  and DepositCollateral never need a price and are never blocked here.
+ *  Borrow stays strict (blocked unless the realm reported the price usable). WithdrawCollateral and Liquidate are
+ *  blocked only when the price is KNOWN to be unusable, so an unchecked status never blocks an exit.
+ *  Contract rule (engine.gno withdrawCollateral): a position with NO debt needs no price, so hasDebt === false
+ *  never blocks a collateral withdrawal. hasDebt is true/false when the position view reported borrow shares,
+ *  and null/undefined when unknown (then the price rule above applies). */
+const PRICE_GATED = { borrow: 'Borrowing', withdrawCollateral: 'Collateral withdrawal', liquidate: 'Liquidation' }
+export function oracleActionBlock(writeKey, m, hasDebt = null) {
+  const what = PRICE_GATED[writeKey]
+  if (!what) return null
+  if (writeKey === 'withdrawCollateral' && hasDebt === false) return null
+  const blocked = writeKey === 'borrow' ? m.oracleUsable !== true : (m.oracleUsable === false || m.tripped === true || m.hasPrice === false)
+  return blocked ? `${what} blocked: oracle ${oracleStatus(m).toLowerCase()}` : null
 }

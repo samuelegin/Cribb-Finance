@@ -10,11 +10,12 @@ import { spawnSync } from 'node:child_process'
 import { writeFileSync, mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 
 const NOW = Date.parse('2026-12-06T16:00:00Z')
 const T = 'gno.land/r/gnoswap/gns.GNS', Q = 'gno.land/r/gnoland/wugnot.wugnot', ME = 'g1reporter'
 const entry = (path, usd, extra = {}) => ({ path, usd, priceGradeType: 'ORACLE', liquidity: '200000.5', last7d: [{ time: '2026-12-06T15:59:52Z' }], ...extra })
-const asset = { marketId: 1, tokenKey: T, sourcePath: T, decimals: 6, minLiquidity: '100000', minPrice: '100000000000', maxPrice: '900000000000', minChangeBps: 50 }
+const asset = { marketId: 1, tokenKey: T, sourcePath: T, decimals: 6, sourceDecimals: 6, minLiquidity: '100000', minPrice: '100000000000', maxPrice: '900000000000', minChangeBps: 50 }
 const cfg = { assets: [asset], quote: { sourcePath: Q, minLiquidity: '100000' }, reporter: ME, chainId: 'dev', dryRun: false, freshnessMode: 'series-heartbeat', maxSeriesAgeSec: 15300, maxBlockAgeSec: 120, runIntervalBlocks: 100n, maxMarketPriceAgeBlocks: 720n, maxMarketJumpBps: 2000n }
 const PRICE = 250000000000n
 const prices = (t = {}, q = {}) => new Map([[T, entry(T, '0.01', t)], [Q, entry(Q, '0.04', q)]])
@@ -62,7 +63,7 @@ test('timeouts retry a bounded number of times', async () => {
 test('config fails closed', async () => {
   const pol = { meaning: 'm', evidence: 'https://e', verifiedBy: 'op', verifiedAt: '2026-12-06' }
   const ver = { tokenKey: 'k', decimals: 6, marketCollateralMatches: true, intendedAsset: 'GNS', checkedBy: 'op', checkedAt: '2026-12-06' }
-  const on = { enabled: true, sourcePath: 'gno.land/r/x/gns', tokenKey: 'k', marketId: 1, decimals: 6, minLiquidity: '1', liquidityPolicy: pol, onyxVerification: ver, minPrice: '1', maxPrice: '2', minChangeBps: 50 }
+  const on = { enabled: true, sourcePath: 'gno.land/r/x/gns', tokenKey: 'k', marketId: 1, decimals: 6, sourceDecimals: 6, minLiquidity: '1', liquidityPolicy: pol, onyxVerification: ver, minPrice: '1', maxPrice: '2', minChangeBps: 50 }
   const file = JSON.stringify({ quote: { sourcePath: 'q', minLiquidity: '1', liquidityPolicy: pol }, assets: [on] })
   const env = { CHAIN_ID: 'onyx-1', RPC_URL: 'u', REALM: 'r', REPORTER_ADDRESS: 'g1' }
   assert.throws(() => loadConfig(env, () => file), /ACCEPT_MAINNET_REFERENCE/)
@@ -93,7 +94,7 @@ test('enabled must be a strict boolean on every asset; malformed values throw, n
   // a malformed flag next to a fully valid enabled asset still fails (does not just run the valid one)
   const pol = { meaning: 'm', evidence: 'https://e', verifiedBy: 'op', verifiedAt: '2026-12-06' }
   const ver = { tokenKey: 'k', decimals: 6, marketCollateralMatches: true, intendedAsset: 'GNS', checkedBy: 'op', checkedAt: '2026-12-06' }
-  const good = { enabled: true, sourcePath: 'p', tokenKey: 'k', marketId: 1, decimals: 6, minLiquidity: '1', liquidityPolicy: pol, onyxVerification: ver, minPrice: '1', maxPrice: '2', minChangeBps: 50 }
+  const good = { enabled: true, sourcePath: 'p', tokenKey: 'k', marketId: 1, decimals: 6, sourceDecimals: 6, minLiquidity: '1', liquidityPolicy: pol, onyxVerification: ver, minPrice: '1', maxPrice: '2', minChangeBps: 50 }
   const env = { CHAIN_ID: 'onyx-1', RPC_URL: 'u', REALM: 'r', REPORTER_ADDRESS: 'g1', ACCEPT_MAINNET_REFERENCE: 'true' }
   const q = { sourcePath: 'q', minLiquidity: '1', liquidityPolicy: pol }
   assert.throws(() => loadConfig(env, () => JSON.stringify({ quote: q, assets: [good, { ...good, marketId: 2, enabled: 'true' }] })), /enabled must be true or false/)
@@ -103,7 +104,7 @@ test('entrypoint: malformed enabled exits 1 (UNHEALTHY), not a silent IDLE', () 
   const dir = mkdtempSync(join(tmpdir(), 'badflag-'))
   const f = join(dir, 'assets.json')
   writeFileSync(f, JSON.stringify({ quote: NULL_QUOTE, assets: [{ enabled: 'true' }] }))
-  const idx = new URL('../src/index.js', import.meta.url).pathname
+  const idx = fileURLToPath(new URL('../src/index.js', import.meta.url))
   const r = spawnSync(process.execPath, [idx], { env: { PATH: process.env.PATH, ASSETS_FILE: f }, encoding: 'utf8' })
   assert.equal(r.status, 1)
   assert.match(r.stdout, /enabled must be true or false/); assert.doesNotMatch(r.stdout, /"IDLE"/)
@@ -118,8 +119,8 @@ test('idle: entrypoint exits 0 with IDLE and never fetches, with an empty enviro
   const dir = mkdtempSync(join(tmpdir(), 'idle-'))
   const f = join(dir, 'assets.json')
   writeFileSync(f, JSON.stringify({ quote: NULL_QUOTE, assets: [{ enabled: false }] }))
-  const trap = new URL('./fetch-trap.mjs', import.meta.url).pathname
-  const idx = new URL('../src/index.js', import.meta.url).pathname
+  const trap = new URL('./fetch-trap.mjs', import.meta.url).href
+  const idx = fileURLToPath(new URL('../src/index.js', import.meta.url))
   const r = spawnSync(process.execPath, ['--import', trap, idx], { env: { PATH: process.env.PATH, ASSETS_FILE: f }, encoding: 'utf8' })
   assert.equal(r.status, 0, r.stderr)
   const line = JSON.parse(r.stdout.trim())
@@ -128,8 +129,8 @@ test('idle: entrypoint exits 0 with IDLE and never fetches, with an empty enviro
 })
 
 test('idle: the shipped assets.json runs as a successful IDLE with an empty environment', () => {
-  const idx = new URL('../src/index.js', import.meta.url).pathname
-  const trap = new URL('./fetch-trap.mjs', import.meta.url).pathname
+  const idx = fileURLToPath(new URL('../src/index.js', import.meta.url))
+  const trap = new URL('./fetch-trap.mjs', import.meta.url).href
   const r = spawnSync(process.execPath, ['--import', trap, idx], { env: { PATH: process.env.PATH }, encoding: 'utf8' })
   assert.equal(r.status, 0, r.stderr)
   assert.equal(JSON.parse(r.stdout.trim()).status, 'IDLE')
@@ -139,7 +140,7 @@ test('enabled asset: entrypoint still fails closed (exit 1) without quote settin
   const dir = mkdtempSync(join(tmpdir(), 'enabled-'))
   const f = join(dir, 'assets.json')
   writeFileSync(f, JSON.stringify({ quote: NULL_QUOTE, assets: [{ enabled: true, tokenKey: 'k' }] }))
-  const idx = new URL('../src/index.js', import.meta.url).pathname
+  const idx = fileURLToPath(new URL('../src/index.js', import.meta.url))
   const r = spawnSync(process.execPath, [idx], { env: { PATH: process.env.PATH, ASSETS_FILE: f }, encoding: 'utf8' })
   assert.equal(r.status, 1)
   assert.match(r.stdout, /UNHEALTHY/); assert.match(r.stdout, /quote: set minLiquidity/)
@@ -148,14 +149,17 @@ test('enabled asset: entrypoint still fails closed (exit 1) without quote settin
 test('shipped assets.json enables nothing and loads as IDLE, never as a running config', async () => {
   const { readFileSync } = await import('node:fs')
   const f = JSON.parse(readFileSync(new URL('../assets.json', import.meta.url), 'utf8'))
-  assert.equal(f.assets.length, 1); assert.equal(f.assets.every(a => a.enabled === false), true)
+  assert.ok(f.assets.length >= 1); assert.equal(f.assets.every(a => a.enabled === false), true)
+  // the on-chain TWAP template ships disabled and with no thresholds or market filled in: every value is a human decision
+  const tw = f.assets.find(a => a.source === 'onchain-twap')
+  assert.ok(tw && tw.enabled === false && tw.marketId === null && tw.pool.minPoolLiquidity === null && tw.pool.maxSpotDivergenceTicks === null && tw.pool.policy.evidence === null)
   assert.equal(f.quote.minLiquidity, null) // still unpopulated
   assert.deepEqual(loadConfig({ CHAIN_ID: 'onyx-1', RPC_URL: 'u', REALM: 'r', REPORTER_ADDRESS: 'g1', ACCEPT_MAINNET_REFERENCE: 'true' }), IDLE)
 })
 test('enabling an asset requires liquidity attestation, onyx verification and distinct source/registry paths', () => {
   const pol = { meaning: 'm', evidence: 'https://e', verifiedBy: 'op', verifiedAt: '2026-12-06' }
   const ver = { tokenKey: 'k', decimals: 6, marketCollateralMatches: true, intendedAsset: 'GNS', checkedBy: 'op', checkedAt: '2026-12-06' }
-  const good = { enabled: true, sourcePath: 'gno.land/r/x/gns', tokenKey: 'k', marketId: 1, decimals: 6, minLiquidity: '1', liquidityPolicy: pol, onyxVerification: ver, minPrice: '1', maxPrice: '2', minChangeBps: 50 }
+  const good = { enabled: true, sourcePath: 'gno.land/r/x/gns', tokenKey: 'k', marketId: 1, decimals: 6, sourceDecimals: 6, minLiquidity: '1', liquidityPolicy: pol, onyxVerification: ver, minPrice: '1', maxPrice: '2', minChangeBps: 50 }
   const env = { CHAIN_ID: 'onyx-1', RPC_URL: 'u', REALM: 'r', REPORTER_ADDRESS: 'g1', ACCEPT_MAINNET_REFERENCE: 'true' }
   const load = a => loadConfig(env, () => JSON.stringify({ quote: { sourcePath: 'q', minLiquidity: '1', liquidityPolicy: pol }, assets: [a] }))
   assert.equal(load(good).assets.length, 1)

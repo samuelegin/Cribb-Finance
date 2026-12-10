@@ -2,6 +2,7 @@ import { Reject, parsePrices, API_URL } from './gnoswap.js'
 import { evaluate } from './evaluate.js'
 import { getJson } from './chain.js'
 import { verifyAggregate } from './verify.js'
+import { evaluateTwap } from './twap.js'
 
 export const REFERENCE_DISCLOSURE = 'Mainnet reference price — not Onyx-native market pricing.'
 
@@ -11,16 +12,26 @@ export async function run({ cfg, chain, signer, http, log, now = Date.now, apiUr
   const status = await chain.status()
   if (status.chainId !== cfg.chainId) throw new Reject('WRONG_CHAIN', status.chainId)
   if (now() - status.blockTime > cfg.maxBlockAgeSec * 1000) throw new Reject('CHAIN_STALLED')
-  const prices = parsePrices(await getJson(apiUrl, {}, http))
+  // The mainnet-reference API is only contacted when an API-priced asset is enabled; on-chain TWAP assets never need it.
+  const apiAssets = cfg.assets.filter(a => a.source !== 'onchain-twap')
+  const prices = apiAssets.length ? parsePrices(await getJson(apiUrl, {}, http)) : new Map()
   const reporter = cfg.reporter
 
   for (const asset of cfg.assets) {
     sum.checked++
-    const base = { marketId: asset.marketId, token: asset.tokenKey, source: 'gnoswap-twap', referenceOnly: true, grade: prices.get(asset.sourcePath)?.priceGradeType ?? null }
+    const onchain = asset.source === 'onchain-twap'
+    const base = { marketId: asset.marketId, token: asset.tokenKey, source: onchain ? 'gnoswap-onchain-twap' : 'gnoswap-twap', referenceOnly: !onchain, grade: onchain ? null : prices.get(asset.sourcePath)?.priceGradeType ?? null }
     try {
-      const { height } = await chain.status()
+      const { height, blockTime } = await chain.status()
       const [market, oracle] = [await chain.market(asset.marketId, height), await chain.oracle(asset.marketId, height)]
-      const d = evaluate({ asset, quote: cfg.quote, prices, market, oracle, height, reporter, cfg, now: now() })
+      let twap = null
+      if (onchain) {
+        const pl = asset.pool
+        // Chain time, not the local clock, so coverage is judged against the same clock the pool realm uses.
+        const snap = await chain.poolSnapshot(pl, { nowSec: Math.floor(blockTime / 1000), lookbackSec: pl.lookbackSec })
+        twap = evaluateTwap(snap, { lookbackSec: pl.lookbackSec, maxNewestAgeSec: pl.maxNewestAgeSec, minPoolLiquidity: BigInt(pl.minPoolLiquidity), maxSpotDivergenceTicks: pl.maxSpotDivergenceTicks, token1Decimals: Number(market.cfg.collateralDecimals) })
+      }
+      const d = evaluate({ asset, quote: cfg.quote, prices, twap, market, oracle, height, reporter, cfg, now: now() })
       sum.accepted++
       if (d.action === 'skip' || cfg.dryRun) {
         sum.skipped++

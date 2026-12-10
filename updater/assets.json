@@ -4,7 +4,12 @@
     "sourcePath": null,
     "_candidateSourcePath": "gno.land/r/gnoland/wugnot  (UNVERIFIED: copy the exact `path` from the live GnoSwap API response)",
     "minLiquidity": null,
-    "liquidityPolicy": { "meaning": null, "evidence": null, "verifiedBy": null, "verifiedAt": null }
+    "liquidityPolicy": {
+      "meaning": null,
+      "evidence": null,
+      "verifiedBy": null,
+      "verifiedAt": null
+    }
   },
   "assets": [
     {
@@ -16,13 +21,59 @@
       "_candidateTokenKey": "gno.land/r/gnoswap/gns.GNS  (UNVERIFIED on Onyx: must equal the market's tokenPath, a grc20reg key)",
       "marketId": null,
       "decimals": null,
+      "sourceDecimals": null,
+      "_sourceDecimalsNote": "Decimals the PRICE SOURCE assumes for one whole token. Must equal `decimals`. wugnot has 0 decimals on Onyx but GNOT-denominated sources quote per 10^6 ugnot: do not enable it from a USD source.",
       "_candidateDecimals": "6  (UNVERIFIED on Onyx)",
       "minLiquidity": null,
-      "liquidityPolicy": { "meaning": null, "evidence": null, "verifiedBy": null, "verifiedAt": null },
-      "onyxVerification": { "tokenKey": null, "decimals": null, "marketCollateralMatches": null, "intendedAsset": null, "checkedBy": null, "checkedAt": null },
+      "liquidityPolicy": {
+        "meaning": null,
+        "evidence": null,
+        "verifiedBy": null,
+        "verifiedAt": null
+      },
+      "onyxVerification": {
+        "tokenKey": null,
+        "decimals": null,
+        "marketCollateralMatches": null,
+        "intendedAsset": null,
+        "checkedBy": null,
+        "checkedAt": null
+      },
       "minPrice": null,
       "maxPrice": null,
       "minChangeBps": 50
+    },
+    {
+      "enabled": false,
+      "_note": "On-chain TWAP template (native GnoSwap observations). Every value below must be set and justified by a human; none is defaulted. Needs marketId for a GNS market, which does not exist on Onyx today (the only market is wugnot).",
+      "source": "onchain-twap",
+      "tokenKey": "gno.land/r/gnoswap/gns.GNS",
+      "marketId": null,
+      "decimals": null,
+      "minChangeBps": null,
+      "minPrice": null,
+      "maxPrice": null,
+      "onyxVerification": {
+        "tokenKey": null,
+        "decimals": null,
+        "marketCollateralMatches": false,
+        "intendedAsset": null,
+        "checkedBy": null,
+        "checkedAt": null
+      },
+      "pool": {
+        "path": "gno.land/r/gnoland/wugnot.wugnot:gno.land/r/gnoswap/gns.GNS:3000",
+        "lookbackSec": 1800,
+        "maxNewestAgeSec": null,
+        "minPoolLiquidity": null,
+        "maxSpotDivergenceTicks": null,
+        "policy": {
+          "meaning": null,
+          "evidence": null,
+          "verifiedBy": null,
+          "verifiedAt": null
+        }
+      }
     }
   ]
 }

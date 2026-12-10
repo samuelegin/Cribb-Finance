@@ -1,0 +1,2 @@
+height: 0
+data: (struct{(&(array[(13010885387183577950 uint64),(8573830005 uint64),(0 uint64),(0 uint64)] gno.land/p/gnoswap/uint256/v1.Uint) *gno.land/p/gnoswap/uint256/v1.Uint),(13826 int32),(0 uint8),(true bool),(2 uint16),(100 uint16),(100 uint16)} gno.land/r/gnoswap/pool.Slot0)

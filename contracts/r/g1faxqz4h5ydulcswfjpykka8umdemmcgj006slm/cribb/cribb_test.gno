@@ -853,7 +853,8 @@ func TestWithdrawCollateral(t *testing.T) {
 	wantOK(t, "full withdrawal without debt", w.e.withdrawCollateral(w.env(tBorrow2), id, 1_000))
 	wantU(t, "position removed", w.e.getPos(id, tBorrow2).CollateralAmount, 0)
 
-	// Paused markets block collateral withdrawal; stale oracle blocks it too.
+	// For a position WITH debt, a paused market and a stale oracle each block collateral withdrawal.
+	// A debt-free position is never blocked by either: see fundsafety_test.gno.
 	wantOK(t, "pause", w.e.setPaused(w.env(tAdmin), id, true))
 	wantErr(t, "paused", w.e.withdrawCollateral(w.env(tBorrow), id, 1), ErrMarketPaused)
 	wantOK(t, "unpause", w.e.setPaused(w.env(tAdmin), id, false))

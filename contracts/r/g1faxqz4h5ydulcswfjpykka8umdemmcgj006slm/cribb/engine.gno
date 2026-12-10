@@ -281,6 +281,14 @@ func (e *Engine) depositCollateral(env Env, id, amount uint64) error {
 	return nil
 }
 
+// withdrawCollateral returns collateral to its owner.
+//
+// A position WITH debt needs an unpaused market, a usable oracle price and a
+// health factor >= 1 after the withdrawal. A position with NO debt needs none
+// of them: taking back your own collateral cannot endanger any lender or
+// borrower, so neither an oracle outage (stopped updater, tripped breaker, lost
+// quorum, never-priced market) nor an administrator pause may lock it. Repay,
+// lender withdrawal and liquidation were already available in those states.
 func (e *Engine) withdrawCollateral(env Env, id, amount uint64) error {
 	if err := e.enter(); err != nil {
 		return err
@@ -290,13 +298,6 @@ func (e *Engine) withdrawCollateral(env Env, id, amount uint64) error {
 		return ErrZeroAmount
 	}
 	ms, err := e.loadMarket(id)
-	if err != nil {
-		return err
-	}
-	if ms.Paused {
-		return ErrMarketPaused
-	}
-	price, err := e.oraclePrice(ms, env.Height)
 	if err != nil {
 		return err
 	}
@@ -318,6 +319,13 @@ func (e *Engine) withdrawCollateral(env Env, id, amount uint64) error {
 	}
 	remaining := pos.CollateralAmount - amount
 	if debt > 0 {
+		if ms.Paused {
+			return ErrMarketPaused
+		}
+		price, err := e.oraclePrice(ms, env.Height)
+		if err != nil {
+			return err
+		}
 		hf, err := pcribb.HealthFactor(ms.M.Config, remaining, debt, price)
 		if err != nil {
 			return err

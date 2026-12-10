@@ -8,7 +8,7 @@ import { medianOf, expectedAggregate, verifyAggregate, isFresh } from '../src/ve
 const NOW = Date.parse('2026-12-06T16:00:00Z')
 const T = 'gno.land/r/gnoswap/gns.GNS', SRC_T = 'src/gns', SRC_Q = 'src/wugnot', ME = 'g1reporter'
 const entry = (path, usd) => ({ path, usd, priceGradeType: 'ORACLE', liquidity: '200000.5', last7d: [{ time: '2026-12-06T15:59:52Z' }] })
-const asset = { marketId: 1, tokenKey: T, sourcePath: SRC_T, decimals: 6, minLiquidity: '100000', minPrice: '100000000000', maxPrice: '900000000000', minChangeBps: 50 }
+const asset = { marketId: 1, tokenKey: T, sourcePath: SRC_T, decimals: 6, sourceDecimals: 6, minLiquidity: '100000', minPrice: '100000000000', maxPrice: '900000000000', minChangeBps: 50 }
 const baseCfg = { assets: [asset], quote: { sourcePath: SRC_Q, minLiquidity: '100000' }, reporter: ME, chainId: 'dev', dryRun: false, freshnessMode: 'series-heartbeat', maxSeriesAgeSec: 15300, maxBlockAgeSec: 120, runIntervalBlocks: 100n, maxMarketPriceAgeBlocks: 720n, maxMarketJumpBps: 2000n, requireSoleReporter: true }
 const PRICE = 250000000000n   // 0.01 / 0.04 GNOT per token * 1e12
 const body = { message: 'Success', data: [entry(SRC_T, '0.01'), entry(SRC_Q, '0.04')] }

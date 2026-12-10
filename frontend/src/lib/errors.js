@@ -10,7 +10,7 @@ const HINTS = {
   'cribb: oracle price is stale': 'Price reporters have not submitted a fresh price recently.',
   'cribb: insufficient fresh oracle quorum': 'Not enough price reporters have a fresh price for this market.',
   'cribb: no valid oracle price (uninitialised, tripped or paused)': 'The price feed has no usable price (never set, or its circuit breaker tripped). Borrow, collateral withdrawal and liquidation wait for the administrator or a fresh in-band quorum price.',
-  'cribb: market is paused': 'The administrator paused this market. Repay, lender withdrawal and liquidation remain available.',
+  'cribb: market is paused': 'The administrator paused this market. Repay, lender withdrawal and liquidation remain available, and so does taking back collateral if you have no debt in this market.',
   'cribb: slippage limit violated': 'The share price moved past the guard attached to your transaction. Nothing was changed.',
   'cribb: payable functions must be called directly by a user (maketx call)': 'Send this from the wallet directly, not through another contract.',
 }

@@ -257,8 +257,11 @@ function Vault({ m, wallet, net, refreshWallet, refreshMarkets }) {
   // Supply/withdraw/borrow guards come from the realm's Preview* views (0.5% tolerance). Liquidation has no preview view,
   // so it is sent with minCollateralOut 0 only after the user acknowledges it (GAPS.liquidationGuard).
   const needsAck = writeKey === 'liquidate'
-  const bad = !ready ? (wallet ? 'Wrong network' : 'Connect Adena first') : !caps[writeKey] ? 'Realm function unavailable' : oracleActionBlock(writeKey, m) ? oracleActionBlock(writeKey, m)
-    : m.paused && ['supply', 'withdraw', 'borrow', 'depositCollateral', 'withdrawCollateral'].includes(writeKey) && writeKey !== 'withdraw' ? 'Market is paused'
+  // Exact: borrow shares come straight from PositionJSON. A position without debt may always take its collateral back
+  // (contract rule), so neither pause nor oracle state blocks that exit. Unknown (position not loaded) -> null.
+  const hasDebt = pos.status === 'ok' ? pos.v.borrowShares > 0n : null
+  const bad = !ready ? (wallet ? 'Wrong network' : 'Connect Adena first') : !caps[writeKey] ? 'Realm function unavailable' : oracleActionBlock(writeKey, m, hasDebt) ? oracleActionBlock(writeKey, m, hasDebt)
+    : m.paused && ['supply', 'borrow', 'depositCollateral', 'withdrawCollateral'].includes(writeKey) && !(writeKey === 'withdrawCollateral' && hasDebt === false) ? 'Market is paused'
     : m.badDebt > 0n && ['supply', 'borrow', 'depositCollateral'].includes(writeKey) ? 'Market carries bad debt'
     : !(units && units > 0n) ? 'Enter an amount'
     : tab === 'Liquidate' && !/^g1[0-9a-z]{30,}$/.test(borrower.trim()) ? 'Enter the borrower address'

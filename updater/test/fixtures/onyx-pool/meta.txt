@@ -1,0 +1,7 @@
+{
+ "capturedAtUtc": "2026-12-10T09:39:46.907538+00:00",
+ "rpc": "https://rpc.onyx.testnets.gno.land:443",
+ "pool": "gno.land/r/gnoland/wugnot.wugnot:gno.land/r/gnoswap/gns.GNS:3000",
+ "latestBlockHeight": "1754562",
+ "latestBlockTime": "2026-12-10T09:40:11.253958403Z"
+}

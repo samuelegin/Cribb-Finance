@@ -1,83 +1,40 @@
-# Cribb Finance — Milestone 02 (Isolated Lending Realm)
+# Cribb Finance Contracts
 
-> **Status note (documentation finalization).** This README is the Milestone 02 README and is kept for history; its "NOT DEPLOYED / never compiled / `CreateMarket` fails closed" statements describe that milestone. Current state: Stage B (GRC20 adapter, getters, `CreateMarketSimple`) is implemented and tested on Gno v1.8.0; see `BUILD_STATUS.md` (Stage B section), `SECURITY_NOTES.md` and `../DEPLOYMENT_ONYX.md`. Still unaudited, not production ready, not safe for real funds; not yet deployed.
+Cribb Finance is an isolated lending protocol for Gno.land. This directory contains the Gno contract source, tests, deployment records and security documentation.
 
+> **Status:** Deployed on Onyx testnet. Unaudited. Not production-ready. Not safe for real funds.
 
-> **UNAUDITED. NOT PRODUCTION READY. NOT DEPLOYED. NOT APPROVED.**
-> The Milestone 02 source and tests were written in an environment with **no Gno
-> toolchain and no network**. **None of the Milestone 02 code has been compiled
-> or executed by the author.** Milestone 01 (`p/.../cribb`) is byte-identical to
-> the source you reported as passing 32/32 tests locally.
+## Current deployment
 
-Permissionless, isolated GNOT lending on Gno.land (Onyx testnet): lenders supply
-native `ugnot`; borrowers post GRC20 collateral and borrow `ugnot`; anyone can
-create a market per collateral token; each market has its own risk parameters,
-accounting, oracle state, reserves, bad debt and pause flag.
+- Network: Gno.land Onyx (`onyx-1`)
+- Realm: `gno.land/r/g1faxqz4h5ydulcswfjpykka8umdemmcgj006slm/cribb`
+- Realm address: `g1034fzcz844r57zdg7zvtaupy7k7s6cydut5vz2`
+- Collateral integration: GRC20 registry adapter implemented, deployed and verified.
+- Markets: WUGNOT Market 1 and GNS Market 2 exist on-chain.
+- Oracle: reporter-based on-chain oracle.
+- Native GnoSwap TWAP reader: implemented and tested; automated price publication is not active.
 
-## Layout
+GNS Market 2 currently has no oracle price and is not borrow-ready. WUGNOT Market 1's latest recorded state was paused with a stale price.
 
-```
-cribb-finance/
-├── gnowork.toml
-├── README.md, ARCHITECTURE.md, SECURITY_NOTES.md, BUILD_STATUS.md
-├── p/g1faxqz4h5ydulcswfjpykka8umdemmcgj006slm/cribb/     Milestone 01 (unchanged)
-│   ├── gnomod.toml, types.gno, math.gno, math_test.gno
-├── r/g1faxqz4h5ydulcswfjpykka8umdemmcgj006slm/cribb/     Milestone 02 realm
-│   ├── gnomod.toml
-│   ├── cribb.gno      admin constant, engine instance, init()
-│   ├── actions.gno    crossing entry points + chain adapters (payable fns require IsUserCall)
-│   ├── engine.gno     ALL lending/borrowing/liquidation/bad-debt logic   [added]
-│   ├── oracle.gno     reporter registry, aggregation, circuit breaker
-│   ├── storage.gno    state types, AVL access, invariants, snapshots
-│   ├── tokens.gno     errors, NativeBank/CollateralToken interfaces       [added]
-│   ├── render.gno     read-only overview
-│   ├── actions_test.gno   action-level tests (real banker/OriginSend; fake collateral token)
-│   ├── z_payable_intermediary_filetest.gno   real cross-realm intermediary rejected
-│   └── cribb_test.gno realm tests (engine + fakes)
-├── docs/milestone-01/   the Milestone 01 docs
-└── tools/               Python helpers that produced expected numbers (not Gno)
-```
+## Important source/deployment distinction
 
-Structural deviations: `engine.gno` and `tokens.gno` were added so the financial
-logic is a testable engine that takes the chain environment as explicit inputs;
-`actions.gno` is a thin layer over it. See ARCHITECTURE.md.
+The local source includes a Phase 1 fix for debt-free collateral withdrawals when a market is paused or its oracle price is unusable.
 
-## Setup (Windows 10)
+This fix has passed local tests but **has not been deployed to Onyx**. Do not assume the deployed realm contains the latest local source.
 
-PowerShell:
-```powershell
-New-Item -ItemType Directory -Force -Path "C:\Users\user\gno-dev" | Out-Null
-Expand-Archive -Path "$env:USERPROFILE\Downloads\cribb-finance-milestone-02.zip" -DestinationPath "C:\Users\user\gno-dev\" -Force
-cd "C:\Users\user\gno-dev\cribb-finance"
-```
-CMD:
-```bat
-mkdir C:\Users\user\gno-dev
-cd /d C:\Users\user\gno-dev
-tar -xf "%USERPROFILE%\Downloads\cribb-finance-milestone-02.zip"
-cd /d C:\Users\user\gno-dev\cribb-finance
-```
-(`tar` ships with Windows 10 1803+.) If you previously extracted Milestone 01 to
-the same folder, extract Milestone 02 into a new folder or delete the old one.
+## Documentation
 
-## Tests
+| File | Purpose |
+|---|---|
+| `SECURITY_NOTES.md` | Security assumptions, threat model and unresolved risks |
+| `DEPLOYMENT_ONYX.md` | Onyx deployment record and verified market state |
+| `BUILD_STATUS.md` | Current source and verification status |
+| `CHANGELOG.md` | Implementation and change history |
+| `VERIFY_WINDOWS.md` | Windows verification instructions |
 
-From `C:\Users\user\gno-dev\cribb-finance`:
-```
-gno test -v ./...
-```
-If `./...` does not walk both packages with your build, run them separately:
-```
-gno test -v ./p/g1faxqz4h5ydulcswfjpykka8umdemmcgj006slm/cribb
-gno test -v ./r/g1faxqz4h5ydulcswfjpykka8umdemmcgj006slm/cribb
-```
-Send back the **complete** output including compile errors, plus `gno version`.
+Historical audit and milestone documents are retained as records of earlier development stages. Their status statements may be superseded by the current documents above.
 
-## Status
+## Safety
 
-Implemented (unverified): market creation, reporter registry + median oracle +
-circuit breaker + governed recovery, supply/withdraw, collateral deposit/withdraw,
-borrow/repay, partial liquidation, bad-debt write-off, pause, two-step admin
-transfer, global native-balance backing checks, reentrancy lock, snapshot
-rollback. **Blocked:** the production GRC20 adapter (see SECURITY_NOTES.md):
-`CreateMarket` fails closed with `ErrTokenRegistryUnverified` until one exists.
+Cribb Finance is an experimental testnet protocol. Local tests and successful testnet interactions are not an independent security audit and do not establish safety for real funds. Do not deposit funds that cannot be lost.
+:::

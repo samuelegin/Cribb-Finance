@@ -1,5 +1,38 @@
-# BUILD_STATUS — Milestone 02 (+ Stage A resolver plumbing)
+# CURRENT STATUS — 10 DECEMBER 2026
 
+> This update supersedes earlier status statements below wherever they conflict. Historical records and original verification evidence are intentionally preserved.
+
+## Current implementation and deployment
+
+- Cribb realm deployed on Gno.land Onyx (`onyx-1`).
+- GRC20 collateral adapter implemented, deployed and verified against the Onyx registry.
+- WUGNOT Market 1 and GNS Market 2 exist on-chain.
+- GNS Market 2 created at height `1,756,147`; transaction `0kDdcXYMAVuyhHcORqVUAgttaFWd/HMhUJxK03UM+ho=`.
+- GNS Market 2 currently has no oracle price (`oracle.hasPrice=false`).
+- WUGNOT Market 1's latest recorded state was paused with a stale price.
+
+## Current local verification
+
+- Pure Gno tests: 32 PASS.
+- Realm Gno tests: 65 PASS.
+- Mutation checks: 16/16 caught.
+- Two additional Phase 1 mutants: 2/2 caught.
+- Native GnoSwap TWAP chain-reader tests: 11/11 PASS.
+- Updater tests: 65/65 PASS.
+
+## Oracle updater
+
+The native Onyx GnoSwap TWAP reader is implemented and tested. Pool metadata has been verified. All updater assets remain disabled. No live automated price publication or continuous updater operation is established.
+
+## Local source versus deployed code
+
+The Phase 1 debt-free collateral withdrawal fix is implemented and tested locally but has **not** been deployed to Onyx. The deployed realm must not be assumed to contain this change.
+
+## Safety
+
+Cribb remains unaudited and testnet-only. Local test results do not establish production readiness or safety for real funds.
+
+---
 > **Update (documentation finalization, after this file's Stage B section was written).** The owner has reported an independent Windows run of the Stage B package: manifest 96/96 present and valid, pure Gno tests passed, realm Gno tests 60 passed, Stage B static checks passed, and all mutations shown in the supplied Windows output caught; frontend tests and Vite build were reported passing earlier. That raw Windows output is **not included in this package**, so those results are recorded here as *owner-reported*. Statements below such as "the owner's Windows run of Stage B is still required" were true when written and are kept as history. Still unverified: Onyx registry path/API, on-chain rollback of token moves, `vm/qeval` envelope on a live node, Adena. **Oracle improvements are deferred until testnet testing** (see `SECURITY_NOTES.md`). NOT deployed, NOT audited, NOT safe for real funds. Deployment preparation: `../DEPLOYMENT_ONYX.md`.
 
 

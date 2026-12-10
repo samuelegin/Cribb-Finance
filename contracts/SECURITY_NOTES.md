@@ -1,189 +1,192 @@
-# SECURITY_NOTES — Milestone 02
+# Cribb Finance — Security Notes
 
-> ## Document status (read first)
-> This file mixes **current Stage B** notes and **historical Stage A** text. Historical text is kept unchanged on purpose; where it is superseded, a `Stage B update` note follows it.
+> **TESTNET ONLY. UNAUDITED. NOT PRODUCTION READY. NOT SAFE FOR REAL FUNDS.**
 >
-> | Topic | Stage A text said | Current (Stage B) state |
-> |---|---|---|
-> | GRC20 adapter | not implemented; `CreateMarket` fails closed with `ErrTokenRegistryUnverified` | **Implemented** (`grc20_adapter.gno`), tested locally against a real `grc20` token and the vendored `grc20reg`. **Not verified against Onyx's deployed registry.** |
-> | Allowance / spender semantics | unverified | **Defined and tested locally**: spender is the Cribb realm address (`RealmAddress()`). Not verified on a live node. |
-> | `gno.land/p/nt/avl/v0` API | assumed from memory | Compiles and passes tests on Gno v1.8.0; still documented upstream as unaudited. |
-> | Getters / primitive `CreateMarket` | missing | Closed (`MarketJSON`, `PositionJSON`, `OracleJSON`, `Preview*Shares`, `RealmAddress`, `CreateMarketSimple`). |
-> | "Do not deploy" | absolute | Still true for **mainnet and real funds**. A testnet-only (Onyx) deployment for experimentation is planned (`DEPLOYMENT_ONYX.md`); it is not evidence of safety. |
-> | Oracle | trust assumption | **Unchanged and still a trust assumption** (see below). |
->
-> ### Oracle: deliberately deferred, open risks
-> The oracle implementation was **not** redesigned, replaced or weakened in Stage B or in the documentation/deployment-preparation task. Improvements are deferred until after testnet testing. Open and prominent:
-> - The reporter-based oracle is a **trust assumption** (reporter honesty).
-> - **First-price and price-manipulation risks remain** (no baseline for the first price; the price may be walked by up to `MaxPriceJumpBps` per accepted update, every block).
-> - A **thin quorum can cause denial of service**.
-> - **Oracle failures can block borrowing, collateral withdrawals and liquidations**, so bad debt can accumulate meanwhile.
-> - Testnet experimentation must **not** be represented as proof of financial safety. Cribb is **not audited, not production ready and not safe for real funds**.
+> Cribb Finance is deployed on Gno.land Onyx testnet. Deployment and successful testnet interactions do not establish financial safety. Do not use this software with real funds or deploy it to mainnet.
 
+## 1. Current security status
 
-## Stage B notes (UNAUDITED)
+This document describes the current implementation and known risks as of 10 December 2026. Historical development and audit findings are retained in the project history, not treated as current implementation status.
 
-### GRC20 adapter
-- Spender is the **Cribb realm address**: `grc20reg.TransferFrom` spends as the calling realm, and `DepositCollateral` only pulls from the *caller*. Users approve exactly what they deposit; an approval to the realm cannot be spent on someone else's behalf by Cribb code.
-- The engine still measures balance deltas (exact-delta on deposit, solvency `balance >= accounted collateral` before deposit/withdraw), so a token issuer that burns/moves the realm's balance halts that market (`ErrCollateralInsolvent`) instead of letting it misaccount. It cannot make the market solvent again.
-- The engine wraps any `TransferFrom` error into the generic `ErrTokenTransferFailed`; the adapter's finer errors (allowance / balance) are not shown to users.
-- **Permissionless token choice is unchanged**: any registered GRC20 can be a collateral token. The token realm's author controls mint/burn/freeze semantics of that market's collateral. Isolated markets contain the damage to that market; there is no allowlist (product decision, not made here).
-- Failed token calls panic (registry `TransferFrom` has no error return). Safety then depends on **chain-level rollback of the whole tx**, which was NOT verified on a node (the unit-test VM keeps the other realm's state after a caught panic).
+| Area | Current status |
+|---|---|
+| GRC20 collateral adapter | Implemented and deployed. Onyx registry and token integration have been verified. |
+| Collateral registry | Onyx `gno.land/r/nt/grc20reg/v0` verified. |
+| Collateral markets | WUGNOT Market 1 and GNS Market 2 exist on Onyx. |
+| Oracle | Reporter-based on-chain oracle remains the active price mechanism. |
+| Native GnoSwap TWAP reader | Implemented and tested against captured Onyx fixtures; live pool metadata verified. |
+| Automated oracle publication | Not enabled or operational. All updater assets remain disabled. No live TWAP publication is established. |
+| Phase 1 debt-free withdrawal fix | Implemented and tested locally, **not deployed**. Onyx still runs the previous contract code. |
+| Transaction rollback | Whole-transaction rollback for failed external token calls has not been proven by the local test VM. |
+| Audit | No independent security audit completed. |
 
-### Stage B: oracle (review result, not a security upgrade)
-Reviewed `oracle.gno` against its tests; no logic defect found. New adversarial tests pin the behaviour:
-- Only registered reporters can submit; removal is immediate; only the admin removes/recovers.
-- 3 fresh reporters: one liar (high or low, in any address order) cannot move the median or trip the breaker.
-- **Thin quorum (2 fresh reporters, quorum 2): one liar has half the weight of the mean and can trip the breaker => borrow/withdraw/liquidate blocked (DoS, not theft).** Recovery needs: remove liar, add an honest reporter, in-band quorum price. Recommendation (not enforced, would change Stage A semantics/tests): operate with quorum >= 3 and >= 5 reporters.
-- **A first price has no baseline**: an absurd first price is accepted; the market is then recoverable only by a sane quorum tripping the breaker plus the admin's `RecoverOracle`.
-- A price walk of up to MaxPriceJumpBps per accepted update is allowed every block; colluding reporters can move the price arbitrarily fast. Trust = reporter honesty. No verified on-chain price source was available, so none was integrated (inventing one is out of scope).
-- Admin and reporter keys are single points of trust; no timelock/multisig exists.
+### Current Onyx market observations
 
-### Views
-Read-only, copy-based; a test asserts stored state is unchanged after repeated calls at a far-future height. `asOfHeight` is caller-supplied: a client can pass a wrong height and see wrong *display* values; entry points never use view data.
+- **Market 1 — WUGNOT:** paused. A price exists, but the latest known price was stale. The market had 1 ugnot of cash, 1 unit supplied, and zero borrow and reserves.
+- **Market 2 — GNS:** created at block height `1,756,147`. Collateral key `gno.land/r/gnoswap/gns.GNS`, decimals 6. The market was unpaused, but `oracle.hasPrice` was false. No price had been submitted.
 
+A created or unpaused market is not necessarily usable. Borrowing and other price-dependent operations require a usable oracle price and must satisfy the contract's risk checks.
 
+## 2. Oracle threat model
 
-Unaudited financial code. Compiled and tested on Gno v1.8.0 (see BUILD_STATUS.md) but NOT audited. Do not deploy.
+The active on-chain oracle is reporter-based. It is a trust mechanism, not a trustless price feed.
 
-> *Stage B update: "do not deploy" remains in force for mainnet and real funds. Onyx-testnet-only deployment for experiments is covered by `../DEPLOYMENT_ONYX.md`.*
+Known risks:
 
-## Threat model (summary)
-Adversaries: malicious borrowers/lenders/liquidators, malicious or fee-charging
-collateral tokens (including reentrant ones), colluding or compromised oracle
-reporters, a malicious market creator, a compromised administrator, MEV/ordering
-within a block.
+- **Reporter compromise or collusion:** whoever controls a sufficient quorum can control the accepted aggregate price.
+- **First-price risk:** the first accepted price has no prior baseline. An absurd initial price can be accepted.
+- **Price walking:** accepted updates can move within the configured maximum jump band. Repeated in-band updates can move the price substantially over time.
+- **Thin-quorum denial of service:** with a small quorum, one dishonest reporter can influence the result or trip the circuit breaker.
+- **Staleness:** if a fresh reporter quorum is unavailable within the configured age limit, the price becomes unusable.
+- **Circuit-breaker recovery:** recovery requires an administrator action after the required reporter conditions are met. A compromised administrator or reporter set can undermine recovery.
+- **Liquidation risk:** an unusable price can block borrowing, collateral withdrawals and liquidations. Bad debt can accumulate while price-dependent actions are unavailable.
 
-## Oracle assumptions
-- A quorum of authorized reporters is **not** a trustworthy oracle. Reporter
-  collusion/compromise, a manipulable source, thin liquidity in the underlying
-  market, and governance mistakes can all produce a "valid" wrong price.
-- Quorum can be as low as 1 (market creator chooses it, 1..32). Lenders must
-  check each market's quorum; the admin chooses reporters, the creator cannot.
-- Median defeats a minority of bad reporters only if quorum >= 3 and honest
-  reporters are the majority. Even count uses floor of the middle pair.
-- The jump check is per update; repeated in-band steps (<= MaxPriceJumpBps) can
-  walk a price anywhere, and a legitimate crash larger than the band trips the
-  breaker, blocking borrows, collateral withdrawals **and liquidations** until
-  the admin runs `RecoverOracle`. During that window bad debt can accumulate.
-  Recovery uses the reporters' own median; whoever controls a quorum of
-  reporters controls recovery.
-- Staleness is measured from the last accepted aggregate and the current fresh
-  quorum; reporters must keep submitting within `MaxPriceAgeBlocks`.
-- Same-block price updates are allowed.
+The median reduces the influence of a minority of dishonest reporters only when the quorum and honest-reporter assumptions hold. It does not make the reporter set trustworthy.
 
-## Administrator trust
-Can: add/remove reporters, pause/unpause, trigger oracle recovery, hand over the
-role (two-step). Cannot (no code path exists): withdraw funds, change positions,
-debt, supply, collateral token, risk config or accounting. Can still harm users
-indirectly: removing reporters or pausing blocks borrowing/collateral exits and
-can freeze price-dependent actions; a captured reporter set can mis-price.
-The initial admin is the namespace owner address constant in `cribb.gno`.
-Admin key loss/compromise has no on-chain remedy.
+The code permits market creators to choose a quorum from the supported range. A quorum of one is possible. Users must inspect each market's quorum and reporter configuration rather than assume that every market has robust oracle security.
 
-## Token risks
-- **The production GRC20 adapter is NOT implemented.** The GRC20/registry API
-  could not be verified (no source or network access).
-  > *Stage B update: superseded. The adapter exists and is tested locally; Onyx's deployed registry is still unverified (see status table above).* `tokenResolver` defaults
-  to a resolver that returns `ErrTokenRegistryUnverified`, so `CreateMarket`
-  fails closed on-chain. Tests replace it with fakes; fakes prove engine logic
-  only, not compatibility with any real token.
-- Defences implemented: exact balance-delta check on incoming and outgoing
-  transfers (rejects fee-on-transfer, burns, rebases within a call), decimals
-  check at creation and on every use, identity = registry path, one market per
-  path, realm token balance must cover accounted collateral before payouts.
-- Not defended: tokens that rebase *between* calls (balance later below
-  accounted collateral -> payouts fail with `ErrCollateralInsolvent`), tokens
-  that can be paused/blacklisted/upgraded by an owner, tokens with hooks that
-  call into other realms in ways the lock does not model, admin-mintable tokens.
-- Allowance semantics (who is `spender`, which Teller/CallerTeller is used) are
-  unverified.
-  > *Stage B update: spender = the Cribb realm address; tested locally, unverified on a live node.*
+### Native GnoSwap TWAP work
 
-## External calls, rollback and reentrancy
-- Ordering: incoming token call before any credit; outgoing calls after state
-  commit; on failure the engine restores a snapshot of exactly the touched
-  market, position and `totalCash`.
-- Entry points panic on any error, which is **assumed** to revert the whole
-  transaction (state and attached coins). This VM behaviour was not verified.
-  Where an irreversible external effect already happened (collateral sent, then
-  native refund fails), the engine restores its own state but relies on the VM
-  rollback for the token movement. Tests simulate this only with fakes.
-- A boolean lock rejects reentrant engine calls during token transfers. A lock
-  is not proof of safety: it does not cover cross-realm reentry into other
-  realms' state, and it is only as good as the assumption that a panic rolls the
-  lock back or the call returns normally.
-- `banker.SendCoins` is assumed to panic on failure; the adapter cannot return
-  an error for it.
+The updater contains a native Onyx GnoSwap pool TWAP reader. Its current verified work includes:
 
-## Bad debt
-Only recognised when a liquidation exhausts collateral (reserves first, then
-lender write-down; see ARCHITECTURE.md). Unrecognised cases: a position holding
-**non-zero but worthless** collateral (value rounds to 0) with debt cannot be
-liquidated (`ErrInsufficientCollateral`/`ErrDustLiquidation`) and its debt stays
-on the books until the borrower acts. Losses are permanent; no recovery or
-insurance exists; reserves can never be withdrawn in this milestone.
+- Reading and validating the configured pool's token metadata and fee tier.
+- Reading pool observations and calculating TWAP data.
+- Checking observation coverage, cumulative values, token decimals, price conversion, liquidity and spot-price divergence.
+- Testing the reader and calculations against captured Onyx fixtures.
 
-## Accounting limits inherited from Milestone 01
-`uint64` amounts: a market's supply is capped near 1.8e13 ugnot (shares start at
-1e6 per ugnot); 18-decimal collateral caps near 18.4 tokens per position.
-Virtual shares make donation inflation unprofitable but do not fully protect a
-victim in extreme cases; `minShares` is the user's floor. Raw transfers to the
-realm are not accounted and cannot move share prices.
+The verified pool is:
 
-## AVL dependency
-> *Stage B update: the package compiles and its tests pass on Gno v1.8.0, so the "assumed from memory" API risk below is reduced; it remains upstream-unaudited.*
+`gno.land/r/gnoland/wugnot.wugnot:gno.land/r/gnoswap/gns.GNS:3000`
 
-`gno.land/p/nt/avl/v0` is documented upstream as **unaudited**. Import path and
-API (`NewTree`, `Get`, `Set`, `Remove`, `Iterate`, `Size`) are assumed from
-memory/spec and unverified. Iteration order is key-sorted (deterministic).
+The pool metadata identifies WUGNOT as token0 (0 decimals), GNS as token1 (6 decimals), and fee tier 3000.
 
-## Other known limitations
-- Gas is unmeasured: oracle loops (<=32 reporters), the bit-by-bit 192-bit
-  division, and unbounded market count (Render iterates all markets).
-- Permissionless creation lets anyone create markets with unusual but valid
-  parameters and pick the quorum; markets are only as safe as their parameters.
-- No pagination, no events (audit records only), no reserve withdrawal, no
-  repay-on-behalf, no protocol fee sink.
-- Entry points (actions.gno) are covered by `actions_test.gno` and a filetest on
-  Gno v1.8.0 with the real banker/OriginSend, but with a FAKE collateral token;
-  the GRC20/Onyx adapter is unverified and fails closed. Real `maketx run` /
-  node-level behaviour is not integration-tested (see BUILD_STATUS.md).
+**This does not mean the TWAP updater is publishing prices to Cribb.** All configured updater assets remain disabled. No operational automated publication, continuous freshness, or successful end-to-end oracle update is claimed. Market 2 still has no oracle price.
 
-## Payment safety (payable entry points)
-`unsafe.OriginSend()` reports the coins attached to the original transaction,
-not what this realm received. An intermediary code realm or a `maketx run`
-ephemeral realm can consume that envelope and still call us. `Supply`, `Repay`
-and `Liquidate` therefore require `cur.Previous().IsUserCall()` before reading
-it (`IsUser()` is NOT sufficient: it accepts `maketx run`). Consequence: other
-realms cannot supply/repay/liquidate on behalf of users via these functions;
-that is intentional. Defence in depth: the engine's native-backing check still
-fails closed if the realm balance does not cover accounted cash. Tested with
-simulated caller shapes plus one real cross-realm filetest; see BUILD_STATUS.md
-for what is not proven.
+The reader's point-in-time checks also do not prove that all observations are collected atomically at one pinned block height.
 
-## Stage A note -- resolver plumbing (no risk closed)
-The package-level `tokenResolver` described under "Token risks" no longer exists;
-the resolver is per call (`Env.Tokens`, built from the live `cur`) and a missing one
-fails closed. This is a refactor only. Every unresolved token risk listed above
-remains open: no real adapter, allowance semantics still unproven on a real token,
-no decision on a token allowlist (registry membership is not trust: a token's own
-realm can mint and burn), and panic behaviour of the Onyx registry inside the
-engine's rollback logic untested. New surface to review: `tokenResolverFactory` is a
-mutable package-level function variable that exists for test injection; it holds no
-realm and no resolver instance. Stage B must also decide how `gno test` and the
-build resolve the GRC20/registry dependencies (default remote is mainnet).
+## 3. GRC20 collateral and token risks
 
-## Stage A final audit note -- test seam removed
-The "new surface to review" above (`tokenResolverFactory`, a mutable package-level
-function variable) NO LONGER EXISTS in this drop. The production resolver comes from
-the plain function `productionResolver(cur)`; no production file contains a permissive
-resolver, and no package-level resolver or factory remains
-(`python tools/stage_a_checks.py static`). The earlier note is kept above as history.
-New surface to review: the four unexported `*With` bodies take a `TokenResolver`
-parameter; they are unexported so other realms cannot call them, and the only
-production callers are the exported wrappers, which pass `productionResolver(cur)`.
-`newEnv` accepts any resolver, so a future edit that passes something else at a
-wrapper is the remaining regression risk; it is guarded by tests that run the real
-exported entry points and by the scripted mutations. This drop's tests were NOT run
-with Gno by the auditor. All unresolved token risks above remain open.
+Cribb uses the GRC20 registry adapter to resolve registered collateral tokens and perform collateral transfers.
+
+The Onyx registry integration has been verified. The canonical GNS token key is:
+
+`gno.land/r/gnoswap/gns.GNS.0000000`
+
+The Cribb market uses the registry lookup key:
+
+`gno.land/r/gnoswap/gns.GNS`
+
+The GNS market uses 6 decimals.
+
+### Implemented protections
+
+- Token identity is resolved through the GRC20 registry.
+- Token decimals are checked at market creation and during use.
+- Amount conversions are range-checked against the supported integer representation.
+- Incoming collateral deposits use balance-delta checks to reject unexpected transfer amounts.
+- The engine checks that the realm's actual token balance covers accounted collateral before relevant operations.
+- A market's collateral is isolated from other markets' accounting.
+- The spender for `TransferFrom` is the Cribb realm address.
+- Deposit operations pull collateral from the caller; approval to Cribb does not authorize it to spend another user's balance.
+
+### Remaining token risks
+
+- **Permissionless collateral selection:** any eligible registered GRC20 can be selected. Registry membership is not a security endorsement.
+- **Issuer control:** a token issuer may have the ability to mint, burn, freeze, blacklist or upgrade its token.
+- **Rebases and balance changes:** a token that changes balances outside Cribb operations can cause the market's actual balance to fall below accounted collateral. Relevant operations then fail with an insolvency error.
+- **Fee-on-transfer or unusual token behaviour:** exact-delta checks reject unexpected transfer amounts, but unusual external token behaviour remains a risk.
+- **Cross-realm calls and hooks:** malicious token behaviour may interact with other realms in ways not fully modelled by the local test environment.
+- **Token upgrades:** a token's behaviour may change after a market is created.
+
+Market isolation limits cross-market accounting contagion; it does not make a malicious collateral token safe.
+
+## 4. External calls, rollback and reentrancy
+
+Token transfers are external realm calls. The engine uses state checks, a reentrancy lock and snapshot/restore logic around sensitive operations.
+
+Important limitations:
+
+- Failed registry/token calls can panic.
+- The implementation relies on the chain reverting the entire transaction when such a panic occurs.
+- The local unit-test VM does not reproduce whole-chain rollback of another realm's state after a caught panic.
+- A failed external transfer after internal state changes therefore depends on actual chain transaction semantics for complete safety.
+- A reentrancy lock protects the engine's guarded operations, but does not prove safety against every possible cross-realm interaction.
+- Native bank transfer failures also rely on the chain's panic and transaction semantics.
+
+**On-chain rollback behaviour remains an integration-security item, not a proven property of the local test suite.**
+
+## 5. Administrator and reporter trust
+
+The administrator can:
+
+- Add and remove oracle reporters.
+- Pause and unpause markets.
+- Trigger oracle recovery.
+- Transfer the administrator role through the two-step handover.
+
+The administrator has no implemented function to withdraw user funds or directly rewrite positions, debt, collateral or accounting.
+
+However, the administrator can still materially affect users by pausing markets, changing the reporter set or recovering a tripped oracle. A compromised administrator key has no on-chain recovery mechanism in this milestone.
+
+Reporter keys are also trust-critical. There is no timelock or multisig requirement.
+
+## 6. Lending, liquidation and bad-debt risks
+
+- A position's safety depends on the collateral token and the validity and freshness of its oracle price.
+- An oracle outage can prevent price-dependent actions, including liquidation.
+- A position with non-zero but worthless collateral may be impossible to liquidate under the dust and minimum-collateral rules.
+- Bad debt is absorbed by reserves first and then by lender accounting, according to the engine's rules.
+- There is no insurance fund or external bad-debt recovery mechanism.
+- Reserves cannot be withdrawn in this milestone.
+- Permissionless market creation allows unusual but valid risk configurations. Users must inspect each market's parameters.
+
+### Debt-free collateral withdrawal fix
+
+The local source contains a Phase 1 fix allowing a debt-free position to withdraw collateral even when the market is paused or its oracle price is unusable. Positions with debt remain subject to the existing pause, price and health-factor checks.
+
+The fix has five new funds-safety tests and the local realm suite passes 65 tests. Mutation checks also caught the targeted regressions.
+
+**The fix has not been deployed to Onyx.** The live realm still runs the previous contract code. Do not assume the deployed realm has this improved debt-free exit behaviour until a verified deployment is recorded.
+
+## 7. Accounting and implementation limits
+
+- Core accounting uses `uint64` values and has finite amount limits.
+- Collateral token amounts are represented using the configured decimals and supported integer range.
+- Virtual shares mitigate donation-based share inflation but do not eliminate every extreme-value scenario.
+- Raw token transfers directly to the realm are not automatically accounted as user deposits.
+- Market count is not bounded by pagination in this milestone.
+- Rendering iterates over markets; gas use has not been comprehensively measured.
+- Oracle reporter loops are bounded by the configured reporter limit, but gas costs still require measurement.
+- No pagination, comprehensive event system, reserve withdrawal, repay-on-behalf or protocol fee sink is implemented.
+
+## 8. Verification evidence and limits
+
+The following local verification results are recorded for the current source:
+
+| Check | Result |
+|---|---:|
+| Pure Gno tests | 32 PASS |
+| Realm Gno tests | 65 PASS |
+| Stage B mutation checks | 16/16 caught |
+| Additional hand-made Phase 1 mutants | 2/2 caught |
+| Updater tests | 65/65 passed |
+| Native TWAP chain tests | 11/11 passed |
+| `git diff --check` | Clean at the recorded verification point |
+
+These results establish local test outcomes only. They do not establish:
+
+- Independent audit approval.
+- Safety of real funds.
+- Complete rollback semantics for external token calls.
+- Continuous or reliable TWAP operation.
+- Successful automated oracle publication.
+- Safety of every registered collateral token.
+- Deployment of the local Phase 1 fix.
+
+For the current build and verification commands, see `BUILD_STATUS.md` and `VERIFY_WINDOWS.md`. For the oracle updater's implementation and operational status, see `../updater/README.md`.
+
+## 9. Security posture
+
+Cribb Finance remains an unaudited testnet lending protocol. The deployed contracts, collateral-token assumptions, reporter-based oracle, liquidation design and external-call rollback assumptions all carry material risk.
+
+Do not deposit funds that cannot be lost. Do not represent the native TWAP reader as a live price feed while publication remains disabled. Do not represent local contract fixes as deployed until their on-chain deployment has been independently verified.

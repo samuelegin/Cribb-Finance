@@ -4,7 +4,7 @@
 export const GNOSWAP_PRICES_URL = 'https://api.gnoswap.io/v1/tokens/prices?grade=ORACLE'
 export const GNOSWAP_PRICES_PROXY = '/gnoswap-api/prices/' // same-origin rewrite (vercel.json / vite.config.js), used if the direct call is blocked
 export const WUGNOT_KEY = 'gno.land/r/gnoland/wugnot.wugnot'
-export const GNOT_API_PATH = 'gno.land/r/gnoland/wugnot' // GnoSwap prices GNOT through its wrapped token path
+export const GNOT_API_PATH = WUGNOT_KEY // GnoSwap prices GNOT through its wrapped token; its price list keys are the full registry key (with the .SYMBOL suffix)
 
 /** GnoSwap body -> Map(apiPath -> usd number). Returns null when the body is not a successful price list. */
 export function parseUsdPrices(body) {
@@ -21,8 +21,9 @@ export function parseUsdPrices(body) {
 /** grc20reg key "gno.land/r/gnoswap/gns.GNS" -> GnoSwap path "gno.land/r/gnoswap/gns". */
 export const apiPathOf = key => (typeof key === 'string' && key ? key.replace(/\.[^./]+$/, '') : null)
 
-export const gnotUsd = prices => prices?.get(GNOT_API_PATH) ?? null
-export const collateralUsd = (prices, m) => { const p = apiPathOf(m?.path); return p ? (prices?.get(p) ?? null) : null }
+export const gnotUsd = prices => prices?.get(GNOT_API_PATH) ?? prices?.get(apiPathOf(GNOT_API_PATH)) ?? null
+// GnoSwap lists tokens by the full registry key ("gno.land/r/gnoswap/gns.GNS"); the suffix-less path is only a fallback.
+export const collateralUsd = (prices, m) => { const k = m?.path; if (typeof k !== 'string' || !k) return null; return prices?.get(k) ?? prices?.get(apiPathOf(k)) ?? null }
 
 /**
  * Decimals used to DISPLAY and TYPE collateral amounts. wugnot is registered on Onyx with 0 decimals, where one unit is

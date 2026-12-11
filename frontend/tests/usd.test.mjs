@@ -1,8 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { parseUsdPrices, apiPathOf, collateralUsd, gnotUsd, uiDec, usdValue, fmtUsd, WUGNOT_KEY } from '../src/lib/usd.js'
-const body = { message: 'Success', data: [{ path: 'gno.land/r/gnoswap/gns', usd: '0.0107' }, { path: 'gno.land/r/gnoland/wugnot', usd: 0.044 }, { path: 'x', usd: 'bad' }, { nope: 1 }] }
-test('parse: keeps valid usd entries only', () => { const m = parseUsdPrices(body); assert.equal(m.size, 2); assert.equal(m.get('gno.land/r/gnoswap/gns'), 0.0107) })
+const body = { message: 'Success', data: [{ path: 'gno.land/r/gnoswap/gns.GNS', usd: '0.0107' }, { path: 'gno.land/r/gnoland/wugnot.wugnot', usd: 0.044 }, { path: 'x', usd: 'bad' }, { nope: 1 }] }
+test('parse: keeps valid usd entries only', () => { const m = parseUsdPrices(body); assert.equal(m.size, 2); assert.equal(m.get('gno.land/r/gnoswap/gns.GNS'), 0.0107) })
 test('parse: rejects failures', () => { assert.equal(parseUsdPrices({ message: 'Error', data: [] }), null); assert.equal(parseUsdPrices(null), null) })
 test('apiPathOf strips the grc20reg symbol', () => { assert.equal(apiPathOf('gno.land/r/gnoswap/gns.GNS'), 'gno.land/r/gnoswap/gns'); assert.equal(apiPathOf(WUGNOT_KEY), 'gno.land/r/gnoland/wugnot'); assert.equal(apiPathOf(''), null) })
 test('lookups', () => { const p = parseUsdPrices(body); assert.equal(collateralUsd(p, { path: 'gno.land/r/gnoswap/gns.GNS' }), 0.0107); assert.equal(gnotUsd(p), 0.044); assert.equal(collateralUsd(p, { path: 'a.B' }), null); assert.equal(gnotUsd(null), null) })

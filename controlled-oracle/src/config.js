@@ -36,6 +36,6 @@ export function loadConfig(env = process.env, read = p => readFileSync(p, 'utf8'
     timeoutMs: int('RUN_TIMEOUT_SECONDS', 120) * 1000,
     // Stay safely under the market's own jump limit (default 2000 bps) so the circuit breaker never trips.
     stepMarginBps: int('STEP_MARGIN_BPS', 200),
-    gasWanted: need('GAS_WANTED'), gasFee: need('GAS_FEE_UGNOT'), maxDeposit: String(int('MAX_DEPOSIT_UGNOT', 0)) + 'ugnot',
+    gasWanted: need('GAS_WANTED'), gasFee: need('GAS_FEE_UGNOT'), maxDeposit: String(int('MAX_DEPOSIT_UGNOT', 1000000)),
   }
 }

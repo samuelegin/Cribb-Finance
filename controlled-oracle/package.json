@@ -1,0 +1,9 @@
+{
+  "name": "cribb-controlled-oracle",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "DEMO ONLY. Admin-controlled price publisher for Cribb markets. Reuses the RPC reader and signer from ../updater.",
+  "engines": { "node": ">=20" },
+  "scripts": { "start": "node src/index.js", "test": "node --test test/*.test.mjs" }
+}

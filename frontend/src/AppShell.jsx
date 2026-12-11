@@ -41,7 +41,7 @@ function OraclePanel({ m }) {
   return (
     <div className="rounded-xl border border-obsidian/10 p-3 text-xs md:p-4" data-testid="oracle-panel">
       <div className="flex flex-wrap items-center gap-2"><span className="text-slate">On-chain (authoritative):</span><span className={`rounded-full px-2.5 py-1 ${chainTone}`}>{onChainLabel(m)}</span></div>
-      <div className="mt-2 flex flex-wrap items-center gap-2"><span className="text-slate">Updater source:</span><span className={`rounded-full px-2.5 py-1 ${SRC_TONE[src.state]}`}>{src.label}</span></div>
+      <div className="mt-2 flex flex-wrap items-center gap-2"><span className="text-slate">Price feed:</span><span className={`rounded-full px-2.5 py-1 ${SRC_TONE[src.state]}`}>{src.label}</span></div>
       <p className="mt-3 font-semibold">{REFERENCE_DISCLOSURE}</p>
       <p className="mt-1 text-slate">{REFERENCE_DETAIL} Repayment does not depend on the oracle or its source.</p>
     </div>)

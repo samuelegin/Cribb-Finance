@@ -2,6 +2,10 @@
 
 This page describes the oracle as implemented in the realm source (`oracle.gno`, `SubmitPrice`, the oracle view functions) and in the pure package's price validation. Function names, error messages and limits are taken from that source.
 
+## Demo deployment
+
+On the testnet demo, a single admin-controlled reporter (a scheduled job in `controlled-oracle/`) posts prices chosen by the team. They do not track a real market. The realm's oracle rules are unchanged.
+
 ## 8.1 Oracle Design
 
 Cribb uses a reporter-based oracle to provide collateral prices for lending markets.

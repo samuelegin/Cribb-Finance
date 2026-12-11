@@ -6,18 +6,19 @@
 
 Cribb gives every new token, DAO, and DeFi application in the Gno.land ecosystem a potential path to on-chain credit from day one.
 
-<details>
-<summary>Project status</summary>
+## Project status
 
-**Deployed:** Gno.land Onyx Testnet (`onyx-1`)
-**Status:** Working testnet implementation
-**Security:** Unaudited — not production-ready
-**Network:** Testnet only. Do not use real funds.
-**Oracle:** Demo mode. Prices come from an admin-controlled reporter (see [Demo oracle](#demo-oracle)).
+| Item | Status |
+| --- | --- |
+| Network | Gno.land Onyx testnet (`onyx-1`) |
+| Core lending flow | Implemented: create market, supply GNOT, deposit collateral, borrow GNOT, repay, withdraw |
+| Liquidation | Implemented in the realm, still under verification |
+| Demo price feed | Controlled oracle on Railway (`controlled-oracle/`) |
+| Live USD values in the UI | Implemented (GnoSwap reference prices, display only) |
+| GnoSwap TWAP updater (`updater/`) | Built, disabled |
+| Security audit | Not done |
 
-</details>
-
----
+> Experimental testnet software. Unaudited. Do not use real funds.
 
 ## The Problem
 
@@ -37,7 +38,7 @@ Each market pairs native GNOT liquidity with a specific GRC20 collateral asset. 
 
 Each market maintains its own risk parameters, liquidity accounting, reserves, and oracle state.
 
-**The result:** permissionless access to credit, with market-specific risk designed to limit the impact of failures in individual markets.
+The result: permissionless access to credit, with market-specific risk designed to limit the impact of failures in individual markets.
 
 ## Why Cribb Matters to Gno.land
 
@@ -80,8 +81,6 @@ Cribb contributes a practical implementation of lending-market infrastructure to
 
 The project includes Gno unit tests, mutation testing, static checks, architecture documentation, and explicit security notes.
 
----
-
 ## How It Works
 
 Cribb is designed for permissionless participation. You do not have to be a lender to create a market, and you do not have to create a market to participate in lending or borrowing.
@@ -99,21 +98,28 @@ Interest accrues according to each market's utilization-based interest-rate mode
 
 **Two independent ways to participate:** Supply GNOT to earn lending yield, or deposit GRC20 collateral to access GNOT credit. You can also simply create a market and let others participate.
 
----
+## Live USD Values
+
+The interface shows USD next to GNOT and collateral amounts, so users can read balances, positions and borrowing room in familiar terms.
+
+- **Where:** wallet balance, market totals, collateral price, available liquidity and collateral locked (market list), supplied, collateral, debt and reserves (market page), position collateral value and remaining borrowing room, the amount typed into any action, and the Create form (token reference price, minimum debt).
+- **Source:** GnoSwap's public price API, refreshed every 60 seconds and when the tab regains focus. If the browser blocks the direct call, the app uses the same-origin rewrite in `vercel.json` / `vite.config.js`.
+- **Display only:** USD figures are never used in a transaction and are not the on-chain oracle price. If the feed is unavailable, USD lines simply do not appear.
+- **Note:** GnoSwap prices reflect mainnet, not Onyx.
 
 ## Architecture
 
 Cribb uses a Gno-native package and realm architecture.
 
-| Component                    | Responsibility                                                                    |
-| ---------------------------- | --------------------------------------------------------------------------------- |
-| Pure package (`p/.../cribb`) | Stateless financial logic, types, calculations, and accounting primitives         |
-| Realm (`r/.../cribb`)        | Persistent market state, user operations, oracle state, and protocol entry points |
-| GRC20 adapter                | Collateral approval and transfer integration                                      |
-| JSON views                   | Read-only market, position, and oracle information                                |
-| Frontend                     | React/Vite application with Adena wallet integration                              |
-| Controlled oracle            | Demo price publisher run as a Railway cron job (`controlled-oracle/`)             |
-| GnoSwap updater              | TWAP price reader, disabled (`updater/`)                                          |
+| Component | Responsibility |
+| --- | --- |
+| Pure package (`p/.../cribb`) | Stateless financial logic, types, calculations, and accounting primitives |
+| Realm (`r/.../cribb`) | Persistent market state, user operations, oracle state, and protocol entry points |
+| GRC20 adapter | Collateral approval and transfer integration |
+| JSON views | Read-only market, position, and oracle information |
+| Frontend | React/Vite application with Adena wallet integration and live USD reference values |
+| Controlled oracle | Demo price publisher run as a Railway cron job (`controlled-oracle/`) |
+| GnoSwap updater | TWAP price reader, disabled (`updater/`) |
 
 ### On-chain packages
 
@@ -127,8 +133,6 @@ Cribb uses a Gno-native package and realm architecture.
 
 **Network:** Gno.land Onyx Testnet (`onyx-1`)
 
----
-
 ## Tech Stack
 
 - **Blockchain:** Gno.land
@@ -139,22 +143,26 @@ Cribb uses a Gno-native package and realm architecture.
 - **Testing:** GnoVM tests, Python verification scripts, frontend tests
 - **Network:** Onyx testnet
 
----
-
 ## Verification and Testnet Status
 
 Cribb has progressed beyond a frontend mockup. Its contracts have been deployed to Onyx and its main lending lifecycle has been exercised through the frontend.
 
 ### Verification results
 
-| Check                       |       Result |
-| --------------------------- | -----------: |
-| Pure package Gno unit tests |    32 passed |
-| Realm Gno unit tests        |    60 passed |
-| Mutation tests              | 16/16 caught |
-| Static verification checks  |       Passed |
-| Frontend tests              |       Passed |
-| Vite production build       |       Passed |
+| Check | Result |
+| --- | --- |
+| Pure package Gno unit tests | 32 passed |
+| Realm Gno unit tests | 65 passed |
+| Mutation tests | 16/16 caught |
+| Static verification checks | Passed |
+| Frontend tests | 65 passed |
+| Vite production build | Passed |
+| Controlled oracle tests | 8 passed |
+| GnoSwap updater tests | 65 passed |
+
+The frontend, controlled oracle and updater results were re-run on December 11, 2026. The Gno, mutation and static results were recorded on a local Windows run (Gno v1.8.0).
+
+**Manifest status:** `verify_manifest.py` and `verify_source_unchanged.py` currently report a mismatch against the frozen Stage B manifest. This is expected: `engine.gno` (the debt-free `withdrawCollateral` fix), `cribb_test.gno` and `fundsafety_test.gno` changed after the manifest was written (see `contracts/CHANGELOG.md`). The manifests have not been regenerated, so they do not attest to the deployed source.
 
 ### Tested on-chain lifecycle
 
@@ -168,20 +176,40 @@ Cribb has progressed beyond a frontend mockup. Its contracts have been deployed 
 
 These results demonstrate testnet functionality, not financial security or production readiness.
 
----
-
 ## Demo oracle
 
-For the demo, prices are posted by a **controlled oracle**: a cron job in [`controlled-oracle/`](controlled-oracle/README.md) that submits prices chosen by the team through the realm's normal `SubmitPrice` path. It runs every 5 minutes on Railway (`railway.json`).
+For the demo, prices are posted by a controlled oracle: a cron job in `controlled-oracle/` that submits prices chosen by the team through the realm's normal `SubmitPrice` path. It runs every 5 minutes on Railway (`railway.json`).
 
 - Prices are set in `controlled-oracle/prices.json` or the `PRICES_JSON` Railway variable. Big moves are walked in steps so the circuit breaker does not trip.
+- Each market runs in `fixed` mode (publish the configured price) or `wobble` mode (a small random variation, at most ±500 bps, so the UI looks live).
 - The reporter wallet must be the only registered reporter, with market quorum 1.
+- It reuses the RPC reader and signer from `updater/`, runs in dry-run mode unless `DRY_RUN` is exactly `false`, and refuses to run unless `CHAIN_ID` is `onyx-1` or `dev`.
 - The frontend labels the feed as a demo oracle.
 - The original GnoSwap TWAP updater in `updater/` is kept, disabled and unchanged.
 
 This is a trusted price source, not a market oracle. It is for demonstration only.
 
----
+### Railway setup
+
+`railway.json` already defines the build (`npm ci --prefix updater`), the start command (`node controlled-oracle/src/index.js`) and the schedule (`*/5 * * * *`). Set these variables on the Railway service:
+
+| Variable | Value |
+| --- | --- |
+| `CHAIN_ID` | `onyx-1` |
+| `RPC_URL` | `https://rpc.onyx.testnets.gno.land:443` |
+| `REALM` | `gno.land/r/g1faxqz4h5ydulcswfjpykka8umdemmcgj006slm/cribb` |
+| `REPORTER_ADDRESS` | The reporter wallet's `g1…` address |
+| `REPORTER_MNEMONIC` | The reporter wallet's mnemonic (Railway secret, never committed) |
+| `GAS_WANTED` | Measured with `gnokey … -simulate only` |
+| `GAS_FEE_UGNOT` | Current Onyx minimum gas price × gas |
+| `DRY_RUN` | `true` first, then `false` to send transactions |
+| `PRICES_JSON` | Optional price override |
+
+Optional: `MAX_DEPOSIT_UGNOT` (default 0), `STEP_MARGIN_BPS` (200), `MAX_BLOCK_AGE_SECONDS` (120), `RUN_TIMEOUT_SECONDS` (120).
+
+One-time on-chain setup with the admin key: `AddReporter` for the new reporter wallet, `RemoveReporter` for any other reporter (the price is the median of all fresh reporters), fund the reporter with testnet GNOT for gas, and make sure each market's `maxPriceAgeBlocks` covers at least five minutes.
+
+Start with `DRY_RUN=true`, read the logs, then switch to `false`. A successful Railway run does not by itself prove a price was accepted on-chain: the job logs a post-submit readback (`newPrice`, `usable`, `tripped`), and the market's on-chain oracle state is the source of truth. A tripped circuit breaker needs administrator recovery (`RecoverOracle`). See `controlled-oracle/README.md` for details.
 
 ## Screenshots
 
@@ -192,8 +220,6 @@ This is a trusted price source, not a market oracle. It is for demonstration onl
 | Supply | Borrow |
 | ------ | ------ |
 | ![Supply](docs/screenshots/supply.png) | ![Borrow](docs/screenshots/borrow.png) |
-
----
 
 ## Running Locally
 
@@ -224,9 +250,27 @@ python tools/stage_b_checks.py mutate
 
 ### Run the controlled oracle tests
 
+From the repository root:
+
 ```bash
 npm ci --prefix updater
 npm run oracle:test
+```
+
+Optional dry run (sends nothing):
+
+```bash
+DRY_RUN=true CHAIN_ID=onyx-1 RPC_URL=https://rpc.onyx.testnets.gno.land:443 \
+REALM=gno.land/r/g1faxqz4h5ydulcswfjpykka8umdemmcgj006slm/cribb \
+REPORTER_ADDRESS=<g1…> GAS_WANTED=1 GAS_FEE_UGNOT=1 npm run oracle
+```
+
+### Run the updater tests
+
+```bash
+cd updater
+npm ci
+npm test
 ```
 
 ### Run the frontend
@@ -258,8 +302,6 @@ For deployment and Windows-specific instructions, see:
 - `DEPLOYMENT_ONYX.md`
 - `contracts/VERIFY_WINDOWS.md`
 
----
-
 ## Security and Known Limitations
 
 **Cribb is unaudited and is not safe for real funds.**
@@ -272,33 +314,33 @@ Important limitations include:
 - **Oracle availability:** A thin reporter quorum or oracle failure can affect borrowing, withdrawals, and liquidations.
 - **Liquidation verification:** Liquidation behavior requires further dedicated testing.
 - **External token integration:** GRC20 registry and transfer behavior must be validated against the relevant deployed implementations.
+- **USD display:** USD values are mainnet GnoSwap reference prices, shown for information only.
 - **Production readiness:** Independent security auditing, additional adversarial testing, and operational safeguards are still required.
 
 Read `contracts/SECURITY_NOTES.md` before interacting with the protocol.
 
-Do not use Cribb with real assets or on mainnet.
-
----
+**Do not use Cribb with real assets or on mainnet.**
 
 ## Roadmap
 
 Cribb's long-term vision is to become a unified credit and liquidity layer for the Gno.land ecosystem, connecting token creation, liquidity provisioning, lending, and automated DeFi strategies.
 
-| Status      | Milestone                                                                                                                                                                                                 |
-| ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Completed   | Core isolated lending engine and financial logic                                                                                                                                                          |
-| Completed   | Onyx testnet deployment                                                                                                                                                                                   |
-| Completed   | Permissionless market creation and oracle setup                                                                                                                                                           |
-| Completed   | Frontend wallet integration and lending lifecycle                                                                                                                                                         |
-| In progress | Security review and additional adversarial testing                                                                                                                                                        |
-| Planned     | Dedicated liquidation testing and oracle improvements                                                                                                                                                     |
-| Planned     | **GnoSwap oracle integration** (the TWAP reader in `updater/` is built but disabled): Integrate GnoSwap market data and pricing infrastructure to strengthen collateral price discovery and reduce reliance on the initial reporter-based oracle model            |
-| Planned     | **Unified token launch and liquidity:** Enable builders to launch GRC20 tokens and access Cribb market creation and liquidity provisioning from one interface                                             |
-| Planned     | **Launch-to-lending experience:** Connect token launches, immediate liquidity provisioning, and lending market creation so new projects can move from token creation to financial utility in one place   |
-| Planned     | **Intent-based interactions:** Allow users to express financial goals, such as supplying liquidity, borrowing, or managing positions, through simplified intent-based workflows                           |
-| Planned     | **Agentic DeFi actions:** Introduce user-authorized agents that can monitor positions, identify opportunities, and execute permitted actions such as supplying, repaying, or managing collateral          |
-| Planned     | External developer integrations, SDKs, and composable DeFi applications                                                                                                                                   |
-| Planned     | Independent security audit and production-readiness work                                                                                                                                                  |
+| Status | Milestone |
+| --- | --- |
+| Completed | Core isolated lending engine and financial logic |
+| Completed | Onyx testnet deployment |
+| Completed | Permissionless market creation and oracle setup |
+| Completed | Frontend wallet integration and lending lifecycle |
+| Completed | Live USD reference values across the interface |
+| In progress | Security review and additional adversarial testing |
+| Planned | Dedicated liquidation testing and oracle improvements |
+| Planned | **GnoSwap oracle integration** (the TWAP reader in `updater/` is built but disabled): Integrate GnoSwap market data and pricing infrastructure to strengthen collateral price discovery and reduce reliance on the initial reporter-based oracle model |
+| Planned | **Unified token launch and liquidity:** Enable builders to launch GRC20 tokens and access Cribb market creation and liquidity provisioning from one interface |
+| Planned | **Launch-to-lending experience:** Connect token launches, immediate liquidity provisioning, and lending market creation so new projects can move from token creation to financial utility in one place |
+| Planned | **Intent-based interactions:** Allow users to express financial goals, such as supplying liquidity, borrowing, or managing positions, through simplified intent-based workflows |
+| Planned | **Agentic DeFi actions:** Introduce user-authorized agents that can monitor positions, identify opportunities, and execute permitted actions such as supplying, repaying, or managing collateral |
+| Planned | External developer integrations, SDKs, and composable DeFi applications |
+| Planned | Independent security audit and production-readiness work |
 
 ### The long-term vision
 
@@ -312,8 +354,6 @@ Agentic actions and intent-based interactions will extend this experience by all
 
 All roadmap items are planned capabilities, not claims about currently deployed functionality.
 
----
-
 ## Contributing
 
 Cribb is an open-source project. Contributions, reviews, bug reports, and integration ideas from the Gno.land community are welcome.
@@ -321,8 +361,6 @@ Cribb is an open-source project. Contributions, reviews, bug reports, and integr
 Before proposing changes to financial logic or deployed contracts, review the architecture and security documentation.
 
 Please report security vulnerabilities responsibly rather than publishing exploitable details.
-
----
 
 ## License
 

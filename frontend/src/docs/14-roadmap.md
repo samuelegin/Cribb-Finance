@@ -1,51 +1,86 @@
 # 14 — Roadmap
 
-## 14.1 Current Development Status
+## 14.1 Current Status
 
-Cribb Finance is building the foundation for permissionless, isolated lending markets on Gno.land.
+Cribb Finance is deployed on the Gno.land Onyx testnet (`onyx-1`). It is a permissionless, isolated lending protocol: users can create markets for eligible GRC20 collateral assets, supply native GNOT, deposit collateral, borrow GNOT, repay and withdraw.
 
-The current development focuses on the core lending infrastructure, Gno smart contract architecture, GNOT liquidity, GRC20 collateral, oracle-based pricing, and the frontend experience.
+The core lending experience exists. The project is **experimental, unaudited and not production-ready.** Do not use real funds.
 
-The protocol targets the Gno.land Onyx testnet for experimentation and verification. The project owner reports a testnet deployment, and the repository includes a deployment runbook.
+The table separates what exists in the repository from what does not. It was checked against the realm, the pure package, the oracle services and the frontend source.
 
-The table below separates what exists in the source code today from what does not. It was checked against the realm, the pure package and the frontend source.
-
-| Area | State in the source code |
+| Area | State |
 |---|---|
 | Isolated markets, permissionless market creation | Implemented (`CreateMarket`, `CreateMarketSimple`) |
 | Supply, withdrawal, collateral, borrowing, repayment | Implemented |
-| Liquidation | Implemented (`Liquidate`), still under verification |
+| Liquidation | Implemented (`Liquidate`); still under verification |
 | Interest accrual and reserve accounting | Implemented; reserves cannot yet be withdrawn |
-| Reporter-based oracle with median, freshness, quorum and circuit breaker | Implemented; trust assumption remains |
-| Administration (reporters, pause, oracle recovery, two-step admin handover) | Implemented, single admin key |
+| Reporter-based oracle (median, freshness, quorum, circuit breaker) | Implemented; trust assumption remains |
+| Administration (reporters, pause, oracle recovery, two-step admin handover) | Implemented; single admin key |
 | GRC20 collateral adapter and JSON read-only views | Implemented |
-| Frontend with Adena wallet, market list, market creation and market pages | Implemented |
-| GnoSwap integration, token launch, intents, agents, SDK | No code exists; all are planned |
+| Frontend (Adena wallet, market list, market creation, market pages) | Implemented |
+| Controlled demo oracle (`controlled-oracle/`, Railway cron) | Implemented as a **team-controlled demo**, not a production oracle |
+| GnoSwap TWAP updater (`updater/`) | Code and unit tests exist; automated publishing disabled; not verified as a working live Onyx oracle |
+| Intent-based interface, AI assistant, AI agents, SDK, token launch | **Not implemented. All planned.** |
 | Independent audit | Not completed |
 
-Cribb remains under active development. Roadmap items represent planned improvements, not necessarily completed or currently available features.
+Roadmap items describe direction, not commitments. No delivery dates are given. Nothing under "Planned" should be read as available.
 
-## 14.2 Core Lending Infrastructure
+## 14.2 The Current Demo Oracle
 
-The first development milestone establishes the fundamental lending system.
+The active hackathon demonstration uses the `controlled-oracle/` service.
 
-Key components include:
+What it does:
 
-- Isolated lending market architecture
-- Native GNOT liquidity
-- GRC20 collateral support
-- Market-specific risk configuration
-- Supply and withdrawal operations
-- Collateral deposits and withdrawals
-- Borrowing and repayment
-- Interest accrual and reserve accounting
-- Oracle-based collateral valuation
-- Liquidation of unhealthy positions
-- Structured JSON read-only views
+- Publishes prices **selected by the Cribb team** through the realm's normal `SubmitPrice` reporter mechanism.
+- Runs as a Railway cron job every five minutes (`railway.json`).
+- Reads prices from `controlled-oracle/prices.json`, with an optional Railway `PRICES_JSON` variable that overrides the file.
+- Supports `fixed` mode (publish exactly the configured price) and `wobble` mode (a small random variation, at most ±500 bps).
+- Moves toward large target changes in steps below the market's price-jump limit, so the circuit breaker does not trip. A large crash or spike takes several runs.
+- Reuses the RPC reader and signer from `updater/`.
+- Supports `DRY_RUN`, which is on unless set to exactly `false`.
+- Refuses to run unless `CHAIN_ID` is `onyx-1` or `dev`.
 
-Continued work will focus on correctness, edge cases, and stronger verification of the complete lending lifecycle.
+The frontend states the price source explicitly: *"Demo oracle — prices are set by the Cribb team, not derived from a market."*
 
-Gaps in the current code that are candidates for future work:
+**Important:** this is not a decentralized, autonomous, market-derived or production oracle, and it does not make Cribb safe for real funds.
+
+### Why Railway is used
+
+Railway is the current hosting and scheduling choice for the hackathon demo. It is not a protocol dependency and not the final oracle architecture.
+
+- The oracle must run independently of a user's browser.
+- It needs scheduled execution, currently every five minutes.
+- It needs access to Onyx RPC and a dedicated reporter wallet.
+- It lets the demo keep publishing predictable prices without a developer manually running a local script.
+- Environment variables let demo prices and credentials be configured without committing secrets or repeatedly editing source.
+
+The reporter mnemonic is a Railway secret. It must never appear in documentation, source code or examples.
+
+### Limitations and transparency
+
+- Prices are selected and controlled by the Cribb team.
+- The feed is for a controlled testnet demonstration, not reliable market price discovery.
+- A controlled reporter with a quorum of one is a centralization and trust assumption. Whoever holds the reporter key sets every price.
+- The service depends on Railway availability, cron execution, Onyx RPC availability and funding of the reporter wallet.
+- **Job execution, transaction confirmation and on-chain acceptance are three different things.** A successful Railway run does not by itself prove a price was accepted. The job logs a readback after each submission (new price, usable flag, tripped flag), and the authoritative check is the market's on-chain oracle state.
+- A tripped circuit breaker needs administrator recovery (`RecoverOracle`).
+- The old GnoSwap TWAP updater in `updater/` is retained but is not the active demo oracle.
+- The autonomous GnoSwap TWAP implementation has not been verified as a working live Onyx oracle.
+
+## 14.3 Stage 1 — Core Isolated Lending and Onyx Demonstration
+
+Status: implemented on testnet.
+
+- Isolated lending markets with independent liquidity, reserves, debt accounting and oracle state.
+- Native GNOT liquidity and GRC20 collateral.
+- Permissionless market creation with market-specific risk configuration.
+- Supply, withdrawal, collateral deposit and withdrawal, borrowing and repayment.
+- Utilization-based interest accrual and reserve accounting.
+- Structured JSON read-only views.
+- Frontend with Adena wallet integration.
+- Controlled demo oracle so the hackathon demonstration has a predictable price.
+
+Known gaps in the current code that are candidates for later work:
 
 - A way to withdraw accumulated protocol reserves.
 - Event emission (the realm currently keeps audit records only).
@@ -54,79 +89,96 @@ Gaps in the current code that are candidates for future work:
 - Measured gas costs for unbounded loops.
 - A decision on whether to restrict collateral tokens with an allowlist.
 
-## 14.3 Oracle Improvements
+## 14.4 Stage 2 — Oracle Reliability, Monitoring, Liquidation Verification and Security
 
-Reliable collateral valuation is essential to lending protocol security.
+Status: planned, with some verification work in progress.
 
-Planned improvements include:
+Reliable collateral valuation is essential to lending security. Planned work:
 
-- Stronger oracle validation
-- Improved stale-price handling
-- Better reporter availability and monitoring
-- Expanded quorum and failure testing
-- More comprehensive price manipulation protections
-- Clearer oracle configuration and reporting interfaces
-- A baseline for the first reported price, since the first price is currently accepted without one
-- Guidance or enforcement for a minimum quorum, which can currently be as low as 1
-- Multisig or timelock control over the administrator and reporter keys
+- Stronger oracle validation and stale-price handling.
+- Reporter availability monitoring and alerting, including visibility into whether each scheduled run was confirmed and read back on-chain.
+- Independent reporters and a higher minimum quorum, replacing the single controlled reporter.
+- A baseline for the first reported price, which is currently accepted without one.
+- Guidance or enforcement for a minimum quorum, which can currently be as low as 1.
+- Multisig or timelock control over the administrator and reporter keys.
+- On-chain caps on market oracle parameters and a source observation timestamp.
+- A production-grade price source, which may include GnoSwap market data. This requires verifying the existing TWAP reader as a working live Onyx oracle first. It is not yet verified.
 
-The current oracle already provides a median price, staleness checks, a quorum requirement, a circuit breaker with administrator recovery, and an `OracleJSON` monitoring view. The items above build on that foundation; they do not replace it.
+Liquidation verification is treated as a security priority before any production deployment:
 
-These improvements aim to make market pricing more reliable and transparent.
+- More comprehensive liquidation tests, including edge cases and rounding.
+- Stronger collateral and debt accounting checks.
+- Handling for insufficient collateral and expanded bad-debt scenarios.
+- A read-only view that previews the collateral a liquidator would receive, so `minCollateralOut` can be set meaningfully instead of 0.
+- Handling for positions whose remaining collateral is worth too little to liquidate.
 
-## 14.4 GnoSwap Integration
+## 14.5 Stage 3 — Market Discovery and Developer Integration
 
-Cribb plans to explore integration with GnoSwap as an additional source of market pricing.
+Status: planned.
 
-Potential capabilities include:
+- Better market discovery: search, filtering, risk and oracle-status summaries.
+- Pagination and richer read-only views.
+- A documented, stable integration surface for wallets, dashboards and analytics.
 
-- Retrieving relevant asset prices
-- Validating external price data
-- Comparing external and reported prices
-- Improving price availability
-- Reducing reliance on a single reporting source
+The repository currently provides the frontend's own query and transaction code, a documented ABI (`frontend/docs/ABI.md`) and the Developer Integration documentation. There is no published SDK package. Future resources may include a typed integration SDK, reusable Gno interaction helpers, integration examples and tools for market analytics.
 
-GnoSwap integration is planned. No GnoSwap code exists in the repository, and it should not be interpreted as a currently active feature.
+## 14.6 Stage 4 — Intent-Based Experience
 
-## 14.5 Liquidation Improvements
+Status: planned. No intent-based features exist in the current code.
 
-Liquidation is a critical part of the protocol's risk framework.
+The purpose is to make DeFi accessible to people who do not understand technical DeFi operations, or who simply want an easier way to use Cribb. Users should eventually be able to express what they want in ordinary language, and Cribb should guide them through the required steps.
 
-Planned work includes:
+Examples:
 
-- More comprehensive liquidation testing
-- Improved position-health verification
-- Stronger collateral and debt accounting checks
-- Edge-case and rounding validation
-- Better handling of insufficient collateral
-- Expanded bad-debt scenario testing
-- A read-only view that previews the collateral a liquidator would receive, so `minCollateralOut` can be set meaningfully instead of 0
-- Handling for positions whose remaining collateral is worth too little to liquidate
+- "I want to create a lending market using GNS as collateral."
+- "I want to supply 20 GNOT and earn interest."
+- "I need to borrow 5 GNOT against my WUGNOT."
+- "I want to repay half my loan."
+- "I want to withdraw some collateral without risking liquidation."
 
-Liquidation improvements will be treated as a security priority before any production deployment.
+The intent layer should eventually cover the broader Cribb experience: market creation, supplying, borrowing, repayment, collateral management and market discovery.
 
-## 14.6 Unified Token Launch and Liquidity
+### Intended architecture
 
-Cribb's longer-term direction includes exploring a unified experience for token creation, liquidity, and lending market setup.
+1. **The user expresses a goal** in natural language.
+2. **An AI assistant interprets** the request into a structured intent.
+3. **Cribb's deterministic logic validates** the operation against actual market state, balances, risk parameters and protocol rules.
+4. **Cribb explains** the operation, risks, fees and expected effects in plain language.
+5. **The user reviews and authorizes** the transaction through their wallet.
 
-The objective is to reduce the steps required for a new asset to become usable within the Gno.land financial ecosystem.
+AI interprets and explains. It does not invent financial data, and it cannot bypass protocol rules. Validation and execution stay in deterministic code, and every transaction needs the user's own wallet authorization. Any future intent system must disclose transaction effects clearly and preserve user control.
 
-Potential components include:
+## 14.7 Stage 5 — AI-Assisted Risk Monitoring and Transaction Preparation
 
-- Token launch workflows
-- Initial liquidity provisioning
-- Market creation
-- Collateral configuration
-- Oracle setup
-- Liquidity discovery
+Status: planned. Nothing here is implemented.
 
-This is a planned direction. No token-launch code exists in the repository, and it is not a currently available product.
+- Plain-language explanations of markets, positions and risk parameters.
+- Position monitoring and risk alerts, such as a falling health factor or a stale oracle.
+- Transaction preparation and simulation, so a user can see the expected effect before signing.
+- Agent-readable market and position data to support the above.
 
-## 14.7 Launch-to-Lending Experience
+These features would be advisory. They would prepare and explain, and the user would still authorize.
 
-A future goal is to make the path from launching an asset to creating a lending market more accessible.
+## 14.8 Stage 6 — User-Authorized Agent Integrations
 
-The intended experience could guide users through:
+Status: planned. No agent features or autonomous execution exist in the current code.
+
+Longer-term, Cribb aims to be AI-compatible infrastructure. Potential capabilities:
+
+- Agent-readable market and position data.
+- AI-assisted market discovery and explanations.
+- Position monitoring and risk alerts.
+- Transaction preparation and simulation.
+- User-authorized agents operating within explicit permissions and limits.
+- Integrations with other Gno.land applications and agent tooling.
+
+Agents must operate within transparent, user-defined permissions. Autonomous execution must never imply unrestricted access to user funds.
+
+## 14.9 Stage 7 — Unified Token Launch, Liquidity and Lending
+
+Status: planned. No token-launch code exists in the repository.
+
+The objective is to reduce the steps required for a new asset to become usable in the Gno.land financial ecosystem, connecting token creation, liquidity and lending. The intended experience could guide users through:
 
 1. Creating or selecting a token.
 2. Establishing initial liquidity.
@@ -135,86 +187,27 @@ The intended experience could guide users through:
 5. Creating an isolated lending market.
 6. Inviting lenders and borrowers.
 
-The aim is to make on-chain credit infrastructure easier to access without removing the need for careful risk configuration.
+This should make on-chain credit easier to reach without removing the need for careful risk configuration. A launch-to-lending flow depends on a trustworthy price source for new tokens (see Stage 2).
 
-## 14.8 Intent-Based Interactions
+## 14.10 Stage 8 — Independent Audit and Production Readiness
 
-Cribb plans to explore intent-based interactions that simplify complex DeFi operations.
+Status: not started. An independent audit has not been completed.
 
-Rather than requiring users to understand every individual transaction, future interfaces could let users express desired outcomes.
+- Expanding security-focused and adversarial tests.
+- Completing liquidation verification.
+- Reviewing oracle assumptions, administration and key management.
+- Reviewing market accounting and isolation.
+- Commissioning an independent audit and resolving findings.
+- Revalidating critical fixes and defining operational safeguards.
 
-Potential examples include:
+Cribb should not be used with real funds before this stage is complete.
 
-- Supplying liquidity to a selected market
-- Borrowing within a specified collateral limit
-- Repaying outstanding debt
-- Managing collateral positions
-- Comparing market conditions
+## 14.11 Long-Term Vision
 
-No intent-based features exist in the current code. Any future intent system must preserve user control, clearly disclose transaction effects, and require authorization before execution.
+Cribb's long-term vision is to become a permissionless credit layer for Gno.land: launching an asset, establishing liquidity, creating a lending market and accessing credit as connected parts of one experience, which anyone can use in plain language and which AI tools can help people use safely.
 
-## 14.9 User-Authorized Agentic DeFi
-
-Another long-term direction is exploring user-authorized agents that can assist with DeFi activities.
-
-Potential capabilities include:
-
-- Monitoring market conditions
-- Tracking collateral health
-- Identifying changes in borrowing costs
-- Suggesting risk-management actions
-- Preparing transactions for user approval
-- Executing explicitly authorized actions within user-defined limits
-
-No agent features exist in the current code. Agentic features must operate within transparent permissions and user-defined constraints. Autonomous execution should never imply unrestricted access to user funds.
-
-## 14.10 SDK and Developer Ecosystem
-
-Cribb aims to support developers building applications and services on top of its lending infrastructure.
-
-The repository currently provides the frontend's own query and transaction code, a documented ABI (`frontend/docs/ABI.md`) and the Developer Integration documentation. There is no published SDK package. Future developer resources may include:
-
-- A dedicated integration SDK
-- Typed market and position interfaces
-- Reusable Gno interaction helpers
-- Standardized market data access
-- Integration examples
-- Developer documentation
-- Tools for market discovery and analytics
-
-The objective is to make Cribb easier to integrate into wallets, dashboards, analytics platforms, and other Gno.land applications.
-
-## 14.11 Independent Audit
-
-Independent security review is a prerequisite in Cribb's path toward production readiness.
-
-Planned work includes:
-
-- Expanding security-focused tests
-- Completing liquidation verification
-- Reviewing oracle assumptions
-- Reviewing market accounting and isolation
-- Commissioning an independent audit
-- Resolving identified vulnerabilities
-- Revalidating critical fixes
-
-An independent audit has not yet been completed. Planned items should be read as direction, not as commitments with dates.
-
-## 14.12 Long-Term Vision
-
-Cribb's long-term vision is to become a permissionless credit layer for the Gno.land ecosystem.
-
-By combining isolated lending markets, native GNOT liquidity, GRC20 collateral, and developer-accessible infrastructure, Cribb aims to make on-chain credit more accessible to assets and communities across Gno.land.
-
-The broader ambition is an ecosystem where launching an asset, establishing liquidity, creating lending markets, and accessing credit can become connected parts of a unified financial experience.
-
-Cribb is being built toward that vision incrementally, with protocol correctness, user control, and security taking priority over feature expansion.
+Cribb is being built incrementally, with protocol correctness, user control and security taking priority over feature expansion.
 
 ---
 
 **Related documentation:** Introduction · Protocol Concepts · Oracle System · Risk Framework · Developer Integration
-
-## Oracle automation status
-
-- Implemented, not deployed: GnoSwap TWAP updater (`updater/`).
-- Planned: on-chain caps on market oracle parameters, a source observation timestamp, independent reporters.

@@ -5,7 +5,6 @@ import { WalletError, getAccount, connect as adenaConnect, validateNetwork, swit
 import { GAPS, MAX_U64, validTokenKey } from './lib/abi.js'
 import { Unavailable, realmStatus, fetchMarkets, fetchPosition, fetchRealmAddress, previewShares, nativeBalance, writeTx, approveCollateral, capabilities } from './lib/cribb.js'
 import { parseUnits, formatUnits } from './lib/units.js'
-import { symbolOf } from './lib/views.js'
 import { rateAt } from './lib/curve.js'
 import RateCurve from './RateCurve.jsx'
 
@@ -29,12 +28,11 @@ let usdCache = null
 const usdSubs = new Set()
 let usdTimer = null
 async function loadUsd() {
-  if (usdCache && typeof document !== 'undefined' && document.hidden) return   // don't poll from a background tab
   for (const url of [GNOSWAP_PRICES_URL, GNOSWAP_PRICES_PROXY]) {
     try {
       const r = await fetch(url, { cache: 'no-store' })
       const m = r.ok ? parseUsdPrices(await r.json()) : null
-      if (m && m.size) { m.at = Date.now(); usdCache = m; usdSubs.forEach(f => f(m)); return }
+      if (m && m.size) { usdCache = m; usdSubs.forEach(f => f(m)); return }
     } catch { /* try the next route */ }
   }
 }
@@ -43,19 +41,11 @@ function useUsdPrices() {
   useEffect(() => {
     usdSubs.add(setP)
     if (!usdTimer) { loadUsd(); usdTimer = setInterval(loadUsd, 60000) }
-    const vis = () => { if (!document.hidden) loadUsd() }
-    document.addEventListener('visibilitychange', vis)
-    return () => { document.removeEventListener('visibilitychange', vis); usdSubs.delete(setP); if (!usdSubs.size) { clearInterval(usdTimer); usdTimer = null } }
+    return () => { usdSubs.delete(setP); if (!usdSubs.size) { clearInterval(usdTimer); usdTimer = null } }
   }, [])
   return p
 }
 const usdLine = (raw, dec, price) => fmtUsd(usdValue(raw, dec, price))
-// One-line disclosure under any screen that shows USD figures. Silent until the first price list arrives.
-function UsdNote({ prices }) {
-  if (!prices) return null
-  const t = prices.at ? new Date(prices.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : null
-  return <p className="text-xs text-slate" data-testid="usd-note">USD figures are display-only reference prices from GnoSwap (mainnet), refreshed every minute{t ? ` · updated ${t}` : ''}. They are not the on-chain oracle price and are never used in a transaction.</p>
-}
 const oracleLabel = m => onChainLabel(m, true) + (m.paused ? ' · Paused' : '')
 
 // Optional feed published by the updater operator. Without it (today: always) source health is "not reported".
@@ -180,7 +170,7 @@ function WalletMenu({ wallet, net, switchNet, refresh, disconnect }) {
           </button>
           <div className="mx-3 my-1 flex items-end justify-between gap-3 border-t border-obsidian/10 pt-3 pb-2">
             <div><div className="text-xs text-slate">Balance</div>
-              <div className="display mt-0.5 text-3xl" style={{ fontVariantNumeric: 'tabular-nums' }}>{bal}<span className="ml-1.5 font-mono text-xs font-normal normal-case tracking-normal text-slate">GNOT</span></div>{balUsd && <div className="mt-0.5 font-mono text-xs text-slate">≈ {balUsd}</div>}</div>
+              <div className="display mt-0.5 text-3xl" style={{ fontVariantNumeric: 'tabular-nums' }}>{bal}<span className="ml-1.5 font-mono text-xs font-normal normal-case tracking-normal text-slate">GNOT</span></div></div>
             <button onClick={doRefresh} disabled={!!busy} className="rounded-full border border-obsidian/15 px-3 py-1.5 text-xs transition hover:border-obsidian disabled:opacity-50">{busy === 'refresh' ? 'Refreshing…' : 'Refresh'}</button>
           </div>
           <div className="mx-3 border-t border-obsidian/10 py-3">
@@ -223,7 +213,11 @@ const Oracle = ({ m }) => <span className={`shrink-0 whitespace-nowrap rounded-f
 function Markets({ markets, state, initialQ = '' }) {
   const [q, setQ] = useState(initialQ)
   const prices = useUsdPrices(), gUsd = gnotUsd(prices)
-  const lockedUsd = m => fmtUsd(usdValue(m.totalCollateral, uiDec(m) ?? 0, collateralUsd(prices, m)))
+  // Display-only per-market figures: collateral reference price, available GNOT in USD, collateral locked (+USD).
+  const fig = m => { const s = stats(m), cu = collateralUsd(prices, m), d = uiDec(m)
+    const lockedOk = m.totalCollateral != null && d != null
+    return { price: cu == null ? '—' : fmtUsd(cu), availUsd: gUsd == null ? null : fmtUsd(s.avail * gUsd),
+      locked: lockedOk ? `${formatUnits(m.totalCollateral, d, 2)} ${m.sym}` : '—', lockedUsd: lockedOk ? usdLine(m.totalCollateral, d, cu) : null } }
   const rows = markets.filter(m => m.sym.toLowerCase().includes(q.trim().toLowerCase()))
   const sum = k => markets.reduce((a, m) => a + m[k], 0)
   const none = markets.length === 0
@@ -248,14 +242,14 @@ function Markets({ markets, state, initialQ = '' }) {
           </div>
 
           {/* Phones + tablets: one card per market so every figure is visible without side-scrolling */}
-          <div className="grid gap-3 border-t border-obsidian/10 p-3 sm:grid-cols-2 sm:p-4 lg:hidden">{rows.map(m => { const s = stats(m), cu = collateralUsd(prices, m); return (
+          <div className="grid gap-3 border-t border-obsidian/10 p-3 sm:grid-cols-2 sm:p-4 lg:hidden">{rows.map(m => { const s = stats(m); return (
             <a key={m.id} href={`#/app/vault/${m.id}`} className="block min-w-0 rounded-xl border border-obsidian/10 bg-white p-4 transition hover:border-obsidian/40 active:bg-paper">
               <div className="flex items-center justify-between gap-3">
                 <span className="flex min-w-0 items-center gap-3 font-semibold"><Pair a={m.sym} b="GNOT" size={28} /><span className="truncate">{m.sym} / GNOT</span></span>
                 <Oracle m={m} />
               </div>
               <dl className="mt-4 grid grid-cols-2 gap-x-4 gap-y-3 font-mono text-sm">
-                {[['Price', fmtUsd(cu) ?? '—'], ['LTV / Liq.', `${pct(m.ltv)} / ${pct(m.liq)}`], ['Available', f2(s.avail), gUsd == null ? null : fmtUsd(s.avail * gUsd)], ['Collateral locked', lockedUsd(m) ?? '—'], ['Supply APR', pct(s.s)], ['Borrow APR', pct(s.b)]].map(([l, v, sub]) => <div key={l} className="min-w-0"><dt className="font-sans text-xs text-slate">{l}</dt><dd className="mt-0.5 break-words">{v}</dd>{sub && <dd className="font-sans text-xs text-slate">≈ {sub}</dd>}</div>)}
+                {(() => { const x = fig(m); return [['Price', x.price], ['LTV / Liq.', `${pct(m.ltv)} / ${pct(m.liq)}`], ['Available', f2(s.avail) + (x.availUsd ? ` (≈ ${x.availUsd})` : '')], ['Collateral locked', x.locked + (x.lockedUsd ? ` (≈ ${x.lockedUsd})` : '')], ['Supply APR', pct(s.s)], ['Borrow APR', pct(s.b)]] })().map(([l, v]) => <div key={l} className="min-w-0"><dt className="font-sans text-xs text-slate">{l}</dt><dd className="mt-0.5 break-words">{v}</dd></div>)}
               </dl>
               <div className="mt-4 flex items-center justify-between border-t border-obsidian/10 pt-3 text-sm font-semibold">Open Vault <span aria-hidden="true">→</span></div>
             </a>) })}</div>
@@ -263,14 +257,13 @@ function Markets({ markets, state, initialQ = '' }) {
           {/* Desktop: full table */}
           <div className="hidden overflow-x-auto lg:block"><table className="w-full text-left text-sm">
             <thead className="text-slate"><tr>{['Collateral / Loan', 'Price', 'LTV / Liq.', 'Supply APR', 'Borrow APR', 'Available', 'Collateral locked', 'Oracle', ''].map((h, i) => <th key={i} className="whitespace-nowrap px-5 py-4 font-medium">{h}</th>)}</tr></thead>
-            <tbody className="font-mono">{rows.map(m => { const s = stats(m), cu = collateralUsd(prices, m); return (
+            <tbody className="font-mono">{rows.map(m => { const s = stats(m), x = fig(m); return (
               <tr key={m.id} onClick={() => go(`#/app/vault/${m.id}`)} className="cursor-pointer border-t border-obsidian/10 transition hover:bg-paper">
-                <td className="px-5 py-4 font-sans font-semibold"><span className="flex items-center gap-3 whitespace-nowrap"><Pair a={m.sym} b="GNOT" size={32} />{m.sym} / GNOT</span></td><td className="whitespace-nowrap px-5 py-4">{fmtUsd(cu) ?? '—'}</td><td className="whitespace-nowrap px-5 py-4">{pct(m.ltv)} / {pct(m.liq)}</td>
-                <td className="px-5 py-4">{pct(s.s)}</td><td className="px-5 py-4">{pct(s.b)}</td><td className="whitespace-nowrap px-5 py-4">{f2(s.avail)}{gUsd != null && <div className="font-sans text-xs text-slate">≈ {fmtUsd(s.avail * gUsd)}</div>}</td><td className="whitespace-nowrap px-5 py-4">{lockedUsd(m) ?? '—'}</td>
+                <td className="px-5 py-4 font-sans font-semibold"><span className="flex items-center gap-3 whitespace-nowrap"><Pair a={m.sym} b="GNOT" size={32} />{m.sym} / GNOT</span></td><td className="whitespace-nowrap px-5 py-4">{x.price}</td><td className="whitespace-nowrap px-5 py-4">{pct(m.ltv)} / {pct(m.liq)}</td>
+                <td className="px-5 py-4">{pct(s.s)}</td><td className="px-5 py-4">{pct(s.b)}</td><td className="whitespace-nowrap px-5 py-4">{f2(s.avail)}{x.availUsd && <div className="font-sans text-xs text-slate">≈ {x.availUsd}</div>}</td><td className="whitespace-nowrap px-5 py-4">{x.locked}{x.lockedUsd && <div className="font-sans text-xs text-slate">≈ {x.lockedUsd}</div>}</td>
                 <td className="px-5 py-4 font-sans"><Oracle m={m} /></td>
                 <td className="whitespace-nowrap px-5 py-4 font-sans font-semibold">Open Vault →</td></tr>) })}</tbody>
           </table></div>{rows.length === 0 && <p className="px-5 pb-6 text-center text-slate">No markets match “{q}”.</p>}</Card>)}
-      {!none && <UsdNote prices={prices} />}
     </div>)
 }
 
@@ -353,8 +346,7 @@ console.log('[Cribb submit]', { tab, out, writeKey, amount: String(units), marke
               const v = pos.status === 'ok' ? pos.v : null
               const hf = v && v.healthFactorWad != null ? Number(v.healthFactorWad) / 1e18 : null
               const cdec = uiDec(m) ?? 0
-              const cells = [['Supplied', v ? formatUnits(v.supplyAssets, 6) : dash, 'GNOT', v ? usdLine(v.supplyAssets, 6, gUsd) : null], ['Collateral', v ? formatUnits(v.collateral, cdec) : dash, m.sym, v ? usdLine(v.collateral, cdec, cUsd) : null], ['Debt', v && v.debtAssets != null ? formatUnits(v.debtAssets, 6) : dash, 'GNOT', v && v.debtAssets != null ? usdLine(v.debtAssets, 6, gUsd) : null],
-                ...(v && v.priceUsable && v.collateralValue != null ? [['Collateral value', formatUnits(v.collateralValue, 6), 'GNOT', usdLine(v.collateralValue, 6, gUsd)], ['Can still borrow', formatUnits(v.maxAdditionalBorrow ?? 0n, 6), 'GNOT', usdLine(v.maxAdditionalBorrow ?? 0n, 6, gUsd)]] : [])]
+              const cells = [['Supplied', v ? formatUnits(v.supplyAssets, 6) : dash, 'GNOT', v ? usdLine(v.supplyAssets, 6, gUsd) : null], ['Collateral', v ? formatUnits(v.collateral, cdec) : dash, m.sym, v ? usdLine(v.collateral, cdec, cUsd) : null], ['Debt', v && v.debtAssets != null ? formatUnits(v.debtAssets, 6) : dash, 'GNOT', v && v.debtAssets != null ? usdLine(v.debtAssets, 6, gUsd) : null]]
               return <>
                 <div className="mt-4 grid grid-cols-2 gap-4 font-mono sm:grid-cols-3">{cells.map(([l, x, u, d]) => <div key={l} className="min-w-0"><div className="font-sans text-xs text-slate sm:text-sm">{l}</div><div className="break-words text-lg sm:text-2xl">{x} <span className="text-xs text-slate sm:text-sm">{u}</span></div>{d && <div className="font-sans text-xs text-slate">≈ {d}</div>}</div>)}</div>
                 <div className="mt-6"><div className="flex justify-between gap-3 text-sm"><span className="text-slate">Health factor</span><span className="font-mono">{v && v.debtAssets === 0n ? 'no debt' : hf == null ? dash : hf.toFixed(2)}</span></div>
@@ -377,7 +369,6 @@ console.log('[Cribb submit]', { tab, out, writeKey, amount: String(units), marke
             <input value={amt} onChange={e => setAmt(e.target.value)} inputMode="decimal" placeholder={tab === 'Collateral' ? '0' : '0.0'} className={`${inp} mt-1`} /></label>
           {units > 0n && (() => { const d = usdLine(units, dec, tab === 'Collateral' ? cUsd : gUsd); return d ? <p className="mt-1 font-mono text-xs text-slate">≈ {d}</p> : null })()}
           {amt && !units && <p className="mt-1 text-xs text-red-700">Enter a valid amount{dec ? ` with at most ${dec} decimals` : ' (whole number)'}.</p>}
-          {tab === 'Borrow' && pos.status === 'ok' && pos.v.priceUsable && pos.v.maxAdditionalBorrow != null && <p className="mt-1 font-mono text-xs text-slate">You can borrow up to {formatUnits(pos.v.maxAdditionalBorrow, 6)} GNOT{usdLine(pos.v.maxAdditionalBorrow, 6, gUsd) ? ` (≈ ${usdLine(pos.v.maxAdditionalBorrow, 6, gUsd)})` : ''} against this collateral.</p>}
           <div className="mt-2 font-mono text-xs text-slate">{['supply', 'repay', 'liquidate'].includes(writeKey) ? `Wallet: ${wallet?.balance == null ? dash : formatUnits(wallet.balance, 6)} GNOT` : ''}</div>
           {tab === 'Repay' && <p className="mt-3 text-xs text-slate">Attach what you want to repay; the realm applies up to your debt and refunds any excess. </p>}
           {tab === 'Repay' && pos.status === 'ok' && pos.v.debtAssets != null && pos.v.debtAssets > 0n && <button type="button" onClick={() => setAmt(formatUnits(pos.v.debtAssets + pos.v.debtAssets / 1000n + 1000n, 6, 6))} className="mt-2 rounded-full border border-obsidian/15 px-3 py-1.5 text-left text-xs transition hover:border-obsidian active:scale-[.98]">Fill full debt (+0.1% buffer for interest; the excess is refunded)</button>}
@@ -387,7 +378,6 @@ console.log('[Cribb submit]', { tab, out, writeKey, amount: String(units), marke
           <TxStatus tx={tx} />
         </Card>
       </div>
-      <UsdNote prices={prices} />
     </div>)
 }
 
@@ -397,7 +387,6 @@ function Field({ f, set, k, label, suffix }) {
 
 function Create({ wallet, net }) {
   const [tx, setTx] = useState(null)
-  const prices = useUsdPrices()
   const caps = capabilities()
   const [f, setF] = useState({ path: '', dec: 6, ltv: 70, liq: 80, bonus: 5, base: 2, sl: 6, sh: 60, kink: 80, q: 3, rf: '', age: '', jump: '', mind: '' })
   const set = k => e => setF({ ...f, [k]: e.target.value })
@@ -432,13 +421,11 @@ function Create({ wallet, net }) {
       <p className="text-sm text-slate sm:text-base">Launch a permissionless isolated market for any GRC20 collateral, borrowed against GNOT.</p>
       <Card className="space-y-4">
         <Field {...fld} k="path" label="GRC20 registry key (realm path.SYMBOL)" />
-        {validTokenKey(f.path.trim()) && prices && (() => { const u = collateralUsd(prices, { path: f.path.trim() }); return <p className="-mt-2 text-xs text-slate" data-testid="create-ref-price">{u != null ? `${symbolOf(f.path.trim())} reference price: ${fmtUsd(u)} (GnoSwap, display only)` : 'No GnoSwap USD price found for this token. This market will show no USD values.'}</p> })()}
         <Field {...fld} k="dec" label="Collateral decimals (must match the token)" />
         <div className="grid grid-cols-3 gap-2 sm:gap-4"><Field {...fld} k="ltv" label="Max LTV" suffix="%" /><Field {...fld} k="liq" label="Liq. threshold" suffix="%" /><Field {...fld} k="bonus" label="Liq. bonus" suffix="%" /></div>
         <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4"><Field {...fld} k="base" label="Base APR" suffix="%" /><Field {...fld} k="sl" label="Slope low" suffix="%" /><Field {...fld} k="sh" label="Slope high" suffix="%" /><Field {...fld} k="kink" label="Kink" suffix="%" /></div>
         <Field {...fld} k="q" label="Min oracle quorum (1–32)" />
         <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4"><Field {...fld} k="rf" label="Reserve factor" suffix="%" /><Field {...fld} k="age" label="Max price age" suffix="blocks" /><Field {...fld} k="jump" label="Max price jump" suffix="%" /><Field {...fld} k="mind" label="Min debt" suffix="GNOT" /></div>
-        {(() => { const d = usdLine(parseUnits(String(f.mind), 6), 6, gnotUsd(prices)); return d ? <p className="text-xs text-slate">Min debt ≈ {d} at the current GNOT reference price.</p> : null })()}
       </Card>
       <div className={`break-words rounded-xl px-4 py-3 text-xs sm:text-sm ${errs.length ? 'bg-red-50 text-red-800' : 'bg-lime/20'}`}>
         {errs.length ? errs.map(e => <div key={e}>• {e}</div>) : <>Solvency check passed: {n('liq')}% × (1 + {n('bonus')}%) = {(n('liq') * (1 + n('bonus') / 100)).toFixed(1)}% ≤ 100%</>}</div>

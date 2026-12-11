@@ -301,7 +301,7 @@ console.log('[Cribb submit]', { tab, out, writeKey, amount: String(units), marke
       <a href="#/app/markets" className="inline-block py-1 text-sm text-slate hover:text-obsidian">← Markets</a>
       <div className="min-w-0"><div className="flex items-center gap-3 md:gap-4"><Pair a={m.sym} b="GNOT" size={36} /><div className="min-w-0"><div className="font-mono text-xs text-slate">Isolated chamber #{m.id}</div><h1 className="display break-words text-3xl sm:text-4xl md:text-5xl">{m.sym} / GNOT</h1></div></div>
         <div className="mt-3 flex flex-wrap gap-1.5 font-mono text-[11px] sm:gap-2 sm:text-xs">{chips.map(t => <span key={t} className="max-w-full break-all rounded-full border border-obsidian/15 px-2.5 py-1 sm:px-3">{t}</span>)}</div>
-        <div className="mt-3"><OraclePanel m={m} /></div></div>
+      </div>
       <div className="grid gap-5 md:gap-6 lg:grid-cols-3">
         <div className="min-w-0 space-y-5 md:space-y-6 lg:col-span-2">
           <Card><h2 className="display text-2xl sm:text-3xl">Market</h2>

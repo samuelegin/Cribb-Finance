@@ -157,7 +157,7 @@ function Features() {
       <div className="mx-auto max-w-7xl px-5 py-20 md:px-8 md:py-28">
         <h2 className="display max-w-4xl text-[clamp(2.75rem,7vw,5.5rem)]">Isolated credit vaults tailored to every token</h2>
         <p className="mt-6 max-w-2xl text-lg leading-relaxed text-slate">
-          Deploy liquidity on-chain through Cribb’s isolated money-market infrastructure. Permissionlessly spin up dedicated lending chambers with custom LTVs, kinked interest curves, and oracle feeds—with zero cross-pool contagion.
+          Deploy liquidity on-chain through Cribb’s isolated money-market infrastructure. Permissionlessly spin up dedicated Cribbs with custom LTVs, kinked interest curves, and oracle feeds—with zero cross-pool contagion.
         </p>
         <div className="mt-16 space-y-20 md:mt-24 md:space-y-28">
           {FEATURES.map((f, i) => (

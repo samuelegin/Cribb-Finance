@@ -21,6 +21,31 @@ const stats = m => { const u = m.supplied ? Math.min(1, m.borrowed / m.supplied)
 import { oracleStatus } from './lib/oracleStatus.js'
 import { onChainLabel, sourceStatus, oracleActionBlock, REFERENCE_DISCLOSURE, REFERENCE_DETAIL } from './lib/sourceStatus.js'
 import { UPDATER_STATUS_URL } from './lib/config.js'
+import { GNOSWAP_PRICES_URL, GNOSWAP_PRICES_PROXY, parseUsdPrices, gnotUsd, collateralUsd, uiDec, usdValue, fmtUsd } from './lib/usd.js'
+
+// USD reference prices from GnoSwap (mainnet reference, display only). One shared fetch, refreshed every 60s; silent when unavailable.
+let usdCache = null
+const usdSubs = new Set()
+let usdTimer = null
+async function loadUsd() {
+  for (const url of [GNOSWAP_PRICES_URL, GNOSWAP_PRICES_PROXY]) {
+    try {
+      const r = await fetch(url, { cache: 'no-store' })
+      const m = r.ok ? parseUsdPrices(await r.json()) : null
+      if (m && m.size) { usdCache = m; usdSubs.forEach(f => f(m)); return }
+    } catch { /* try the next route */ }
+  }
+}
+function useUsdPrices() {
+  const [p, setP] = useState(usdCache)
+  useEffect(() => {
+    usdSubs.add(setP)
+    if (!usdTimer) { loadUsd(); usdTimer = setInterval(loadUsd, 60000) }
+    return () => { usdSubs.delete(setP); if (!usdSubs.size) { clearInterval(usdTimer); usdTimer = null } }
+  }, [])
+  return p
+}
+const usdLine = (raw, dec, price) => fmtUsd(usdValue(raw, dec, price))
 const oracleLabel = m => onChainLabel(m, true) + (m.paused ? ' · Paused' : '')
 
 // Optional feed published by the updater operator. Without it (today: always) source health is "not reported".
@@ -57,9 +82,10 @@ function TokenIcon({ s, size = 32 }) {
 const Pair = ({ a, b, size = 40 }) => <span className="flex shrink-0 -space-x-3"><TokenIcon s={a} size={size} /><span className="rounded-full ring-2 ring-paper"><TokenIcon s={b} size={size} /></span></span>
 
 const Card = ({ children, className = '' }) => <div className={`min-w-0 rounded-2xl border border-obsidian/10 bg-white p-4 sm:p-5 ${className}`}>{children}</div>
-const Stat = ({ label, value, unit }) => (
+const Stat = ({ label, value, unit, sub }) => (
   <Card><div className="text-xs text-slate sm:text-sm">{label}</div>
-    <div className="display mt-1 text-3xl sm:text-4xl md:text-3xl lg:text-4xl xl:text-5xl" style={{ fontVariantNumeric: 'tabular-nums' }}>{value}{unit && <span className="ml-1.5 font-mono text-xs font-normal normal-case tracking-normal text-slate sm:ml-2 sm:text-sm">{unit}</span>}</div></Card>
+    <div className="display mt-1 text-3xl sm:text-4xl md:text-3xl lg:text-4xl xl:text-5xl" style={{ fontVariantNumeric: 'tabular-nums' }}>{value}{unit && <span className="ml-1.5 font-mono text-xs font-normal normal-case tracking-normal text-slate sm:ml-2 sm:text-sm">{unit}</span>}</div>
+    {sub && <div className="mt-1 font-mono text-xs text-slate sm:text-sm">{sub}</div>}</Card>
 )
 const Btn = ({ children, ...p }) => <button {...p} className={`rounded-full bg-lime px-5 py-3 text-sm font-semibold text-obsidian transition hover:brightness-95 active:scale-[.98] disabled:cursor-not-allowed disabled:opacity-40 disabled:active:scale-100 sm:px-6 sm:text-base ${p.className || ''}`}>{children}</button>
 
@@ -123,6 +149,7 @@ function WalletMenu({ wallet, net, switchNet, refresh, disconnect }) {
   const doRefresh = async () => { setBusy('refresh'); try { await refresh() } finally { setBusy('') } }
   const doSwitch = async () => { setBusy('switch'); try { await switchNet() } finally { setBusy('') } }
   const bal = wallet.balance == null ? '—' : formatUnits(wallet.balance, 6, 2)
+  const balUsd = usdLine(wallet.balance, 6, gnotUsd(useUsdPrices()))
   const row = 'flex w-full items-center justify-between gap-3 rounded-xl px-3 py-2.5 text-left text-sm transition hover:bg-paper'
   return (
     <div className="relative">
@@ -130,7 +157,7 @@ function WalletMenu({ wallet, net, switchNet, refresh, disconnect }) {
         className="flex items-center gap-2 rounded-full bg-paper py-1.5 pl-2.5 pr-3 font-mono text-xs transition hover:ring-1 hover:ring-obsidian/30 sm:py-2 sm:pl-3 sm:pr-4 sm:text-sm">
         <span className={`h-2 w-2 shrink-0 rounded-full ${ok ? 'bg-lime ring-1 ring-obsidian/30' : 'bg-amber-500'}`} />
         <span>{short(wallet.address)}</span>
-        <span className="hidden text-slate sm:inline">· {bal} GNOT</span>
+        <span className="hidden text-slate sm:inline">· {bal} GNOT{balUsd ? ` (≈ ${balUsd})` : ''}</span>
         <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true" className={`transition ${open ? 'rotate-180' : ''}`}><path d="M1 3l4 4 4-4" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" /></svg>
       </button>
       {open && <>
@@ -185,6 +212,7 @@ const Oracle = ({ m }) => <span className={`shrink-0 whitespace-nowrap rounded-f
 
 function Markets({ markets, state, initialQ = '' }) {
   const [q, setQ] = useState(initialQ)
+  const gUsd = gnotUsd(useUsdPrices())
   const rows = markets.filter(m => m.sym.toLowerCase().includes(q.trim().toLowerCase()))
   const sum = k => markets.reduce((a, m) => a + m[k], 0)
   const none = markets.length === 0
@@ -193,9 +221,9 @@ function Markets({ markets, state, initialQ = '' }) {
     <div className="space-y-5 md:space-y-6">
       <h1 className="display text-4xl sm:text-5xl md:text-6xl">Isolated markets</h1>
       <div className="grid gap-3 sm:grid-cols-2 md:grid-cols-3 md:gap-4">
-        <Stat label="Total supplied" value={!ok || none ? '—' : f2(sum('supplied'))} unit="GNOT" />
-        <Stat label="Total borrowed" value={!ok || none ? '—' : f2(sum('borrowed'))} unit="GNOT" />
-        <div className="sm:col-span-2 md:col-span-1"><Stat label="Isolated chambers" value={ok ? markets.length : '—'} /></div>
+        <Stat label="Total supplied" value={!ok || none ? '—' : f2(sum('supplied'))} unit="GNOT" sub={!ok || none || gUsd == null ? null : `≈ ${fmtUsd(sum('supplied') * gUsd)}`} />
+        <Stat label="Total borrowed" value={!ok || none ? '—' : f2(sum('borrowed'))} unit="GNOT" sub={!ok || none || gUsd == null ? null : `≈ ${fmtUsd(sum('borrowed') * gUsd)}`} />
+        <div className="sm:col-span-2 md:col-span-1"><Stat label="Cribbs" value={ok ? markets.length : '—'} /></div>
       </div>
       {none ? (
         <Card className="py-12 text-center"><div className="display text-2xl sm:text-3xl">{state.status === 'loading' ? 'Loading markets…' : ok ? 'No markets on-chain yet' : 'Markets unavailable'}</div>
@@ -249,8 +277,9 @@ function Vault({ m, wallet, net, refreshWallet, refreshMarkets }) {
   }, [m.id, wallet, m.totalBorrowAssets, m.totalSupplyAssets])
 
   const s = stats(m)
-  // Collateral decimals come from the market config (Stage B). Without it (Stage A realm) amounts are base units.
-  const dec = tab === 'Collateral' ? (m.dec ?? 0) : 6
+  const prices = useUsdPrices(), gUsd = gnotUsd(prices), cUsd = collateralUsd(prices, m)
+  // Collateral decimals come from the market config (Stage B); uiDec only rescales wugnot (0 decimals, 1 unit = 1 ugnot) for display and typing. Without any (Stage A realm) amounts are base units.
+  const dec = tab === 'Collateral' ? (uiDec(m) ?? 0) : 6
   const units = parseUnits(amt, dec)
   const tone = h => h < 1.05 ? '#DC2626' : h < 1.5 ? '#F59E0B' : '#B8F328'
   const writeKey = tab === 'Supply' ? (out ? 'withdraw' : 'supply') : tab === 'Collateral' ? (out ? 'withdrawCollateral' : 'depositCollateral') : tab === 'Borrow' ? 'borrow' : tab === 'Repay' ? 'repay' : 'liquidate'
@@ -294,27 +323,27 @@ console.log('[Cribb submit]', { tab, out, writeKey, amount: String(units), marke
   }
   const inp = 'w-full rounded-xl border border-obsidian/15 bg-white px-4 py-3 font-mono text-base outline-none transition focus:border-obsidian focus:ring-2 focus:ring-lime'
   const dash = '—'
-  const chips = [...(hasCfg(m) ? [`Max LTV ${pct(m.ltv)}`, `Liq. threshold ${pct(m.liq)}`, `Liq. bonus ${pct(m.bonus)}`, `Kink ${pct(m.kink)}`] : ['Risk parameters not exposed by realm']), m.price != null ? `Price ${m.price} (on-chain oracle ${m.oracleUsable === false ? 'not usable' : m.oracleUsable ? 'usable' : 'unchecked'}; reference data)` : 'No oracle price yet',
+  const chips = [...(hasCfg(m) ? [`Max LTV ${pct(m.ltv)}`, `Liq. threshold ${pct(m.liq)}`, `Liq. bonus ${pct(m.bonus)}`, `Kink ${pct(m.kink)}`] : ['Risk parameters not exposed by realm']), ...(cUsd != null ? [`${m.sym} ${fmtUsd(cUsd)} · GnoSwap reference`] : []), m.price != null ? `On-chain oracle ${m.oracleUsable === false ? 'not usable' : m.oracleUsable ? 'usable' : 'unchecked'}` : 'No oracle price yet',
     m.paused && 'PAUSED', m.badDebt > 0n && `Bad debt ${formatUnits(m.badDebt, 6)} GNOT`, `Collateral ${m.path}`].filter(Boolean)
   return (
     <div className="space-y-5 md:space-y-6">
       <a href="#/app/markets" className="inline-block py-1 text-sm text-slate hover:text-obsidian">← Markets</a>
-      <div className="min-w-0"><div className="flex items-center gap-3 md:gap-4"><Pair a={m.sym} b="GNOT" size={36} /><div className="min-w-0"><div className="font-mono text-xs text-slate">Isolated chamber #{m.id}</div><h1 className="display break-words text-3xl sm:text-4xl md:text-5xl">{m.sym} / GNOT</h1></div></div>
+      <div className="min-w-0"><div className="flex items-center gap-3 md:gap-4"><Pair a={m.sym} b="GNOT" size={36} /><div className="min-w-0"><div className="font-mono text-xs text-slate">Cribb #{m.id}</div><h1 className="display break-words text-3xl sm:text-4xl md:text-5xl">{m.sym} / GNOT</h1></div></div>
         <div className="mt-3 flex flex-wrap gap-1.5 font-mono text-[11px] sm:gap-2 sm:text-xs">{chips.map(t => <span key={t} className="max-w-full break-all rounded-full border border-obsidian/15 px-2.5 py-1 sm:px-3">{t}</span>)}</div>
       </div>
       <div className="grid gap-5 md:gap-6 lg:grid-cols-3">
         <div className="min-w-0 space-y-5 md:space-y-6 lg:col-span-2">
           <Card><h2 className="display text-2xl sm:text-3xl">Market</h2>
             <div className="mt-4 grid grid-cols-2 gap-4 font-mono sm:grid-cols-4">
-              {[['Supplied', formatUnits(m.totalSupplyAssets, 6), 'GNOT'], ['Borrowed', formatUnits(m.totalBorrowAssets, 6), 'GNOT'], ['Available', f2(s.avail), 'GNOT'], ['Reserves', formatUnits(m.reserves, 6), 'GNOT']].map(([l, v, u]) => <div key={l} className="min-w-0"><div className="font-sans text-xs text-slate sm:text-sm">{l}</div><div className="break-words text-base sm:text-xl">{v} <span className="text-xs text-slate sm:text-sm">{u}</span></div></div>)}</div></Card>
+              {[['Supplied', formatUnits(m.totalSupplyAssets, 6), 'GNOT', usdLine(m.totalSupplyAssets, 6, gUsd)], ['Borrowed', formatUnits(m.totalBorrowAssets, 6), 'GNOT', usdLine(m.totalBorrowAssets, 6, gUsd)], ['Available', f2(s.avail), 'GNOT', gUsd == null ? null : fmtUsd(s.avail * gUsd)], ['Reserves', formatUnits(m.reserves, 6), 'GNOT', usdLine(m.reserves, 6, gUsd)]].map(([l, v, u, d]) => <div key={l} className="min-w-0"><div className="font-sans text-xs text-slate sm:text-sm">{l}</div><div className="break-words text-base sm:text-xl">{v} <span className="text-xs text-slate sm:text-sm">{u}</span></div>{d && <div className="font-sans text-xs text-slate">≈ {d}</div>}</div>)}</div></Card>
           <Card><h2 className="display text-2xl sm:text-3xl">Your position</h2>
             {(() => {
               const v = pos.status === 'ok' ? pos.v : null
               const hf = v && v.healthFactorWad != null ? Number(v.healthFactorWad) / 1e18 : null
-              const cdec = m.dec ?? 0
-              const cells = [['Supplied', v ? formatUnits(v.supplyAssets, 6) : dash, 'GNOT'], ['Collateral', v ? formatUnits(v.collateral, cdec) : dash, m.sym], ['Debt', v && v.debtAssets != null ? formatUnits(v.debtAssets, 6) : dash, 'GNOT']]
+              const cdec = uiDec(m) ?? 0
+              const cells = [['Supplied', v ? formatUnits(v.supplyAssets, 6) : dash, 'GNOT', v ? usdLine(v.supplyAssets, 6, gUsd) : null], ['Collateral', v ? formatUnits(v.collateral, cdec) : dash, m.sym, v ? usdLine(v.collateral, cdec, cUsd) : null], ['Debt', v && v.debtAssets != null ? formatUnits(v.debtAssets, 6) : dash, 'GNOT', v && v.debtAssets != null ? usdLine(v.debtAssets, 6, gUsd) : null]]
               return <>
-                <div className="mt-4 grid grid-cols-2 gap-4 font-mono sm:grid-cols-3">{cells.map(([l, x, u]) => <div key={l} className="min-w-0"><div className="font-sans text-xs text-slate sm:text-sm">{l}</div><div className="break-words text-lg sm:text-2xl">{x} <span className="text-xs text-slate sm:text-sm">{u}</span></div></div>)}</div>
+                <div className="mt-4 grid grid-cols-2 gap-4 font-mono sm:grid-cols-3">{cells.map(([l, x, u, d]) => <div key={l} className="min-w-0"><div className="font-sans text-xs text-slate sm:text-sm">{l}</div><div className="break-words text-lg sm:text-2xl">{x} <span className="text-xs text-slate sm:text-sm">{u}</span></div>{d && <div className="font-sans text-xs text-slate">≈ {d}</div>}</div>)}</div>
                 <div className="mt-6"><div className="flex justify-between gap-3 text-sm"><span className="text-slate">Health factor</span><span className="font-mono">{v && v.debtAssets === 0n ? 'no debt' : hf == null ? dash : hf.toFixed(2)}</span></div>
                   <div className="mt-2 h-3 overflow-hidden rounded-full bg-obsidian/10"><div className="h-full rounded-full" style={{ width: `${hf == null ? 0 : Math.min(100, (hf / 2) * 100)}%`, background: tone(hf ?? 2) }} /></div>
                   <div className="mt-1 text-xs text-slate">collateral value × liq. threshold ÷ debt · below 1.00 is liquidatable{v && v.liquidatable ? ' · THIS POSITION IS LIQUIDATABLE' : ''}</div></div>
@@ -331,8 +360,9 @@ console.log('[Cribb submit]', { tab, out, writeKey, amount: String(units), marke
           {(tab === 'Supply' || tab === 'Collateral') && <div role="group" className="mt-4 inline-flex rounded-full border border-obsidian/15 p-0.5 text-[13px]">{[false, true].map(o => <button key={String(o)} aria-pressed={out === o} onClick={() => setOut(o)} className={`rounded-full px-4 py-1.5 transition ${out === o ? 'bg-lime font-semibold text-obsidian' : 'text-slate hover:text-obsidian'}`}>{tab === 'Supply' ? (o ? 'Withdraw' : 'Supply') : (o ? 'Withdraw' : 'Deposit')}</button>)}</div>}
           {tab === 'Liquidate' && <label className="mt-4 block text-xs text-slate sm:text-sm">Borrower address
             <input value={borrower} onChange={e => setBorrower(e.target.value)} placeholder="g1…" className={`${inp} mt-1 !text-sm`} /></label>}
-          <label className="mt-4 block text-xs text-slate sm:text-sm">Amount ({tab === 'Collateral' ? (m.dec != null ? m.sym : `${m.sym}, base units`) : 'GNOT'})
+          <label className="mt-4 block text-xs text-slate sm:text-sm">Amount ({tab === 'Collateral' ? (uiDec(m) != null ? m.sym : `${m.sym}, base units`) : 'GNOT'})
             <input value={amt} onChange={e => setAmt(e.target.value)} inputMode="decimal" placeholder={tab === 'Collateral' ? '0' : '0.0'} className={`${inp} mt-1`} /></label>
+          {units > 0n && (() => { const d = usdLine(units, dec, tab === 'Collateral' ? cUsd : gUsd); return d ? <p className="mt-1 font-mono text-xs text-slate">≈ {d}</p> : null })()}
           {amt && !units && <p className="mt-1 text-xs text-red-700">Enter a valid amount{dec ? ` with at most ${dec} decimals` : ' (whole number)'}.</p>}
           <div className="mt-2 font-mono text-xs text-slate">{['supply', 'repay', 'liquidate'].includes(writeKey) ? `Wallet: ${wallet?.balance == null ? dash : formatUnits(wallet.balance, 6)} GNOT` : ''}</div>
           {tab === 'Repay' && <p className="mt-3 text-xs text-slate">Attach what you want to repay; the realm applies up to your debt and refunds any excess. </p>}

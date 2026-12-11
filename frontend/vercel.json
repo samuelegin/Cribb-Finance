@@ -1,3 +1,6 @@
 {
-  "trailingSlash": true
+  "trailingSlash": true,
+  "rewrites": [
+    { "source": "/gnoswap-api/prices/", "destination": "https://api.gnoswap.io/v1/tokens/prices?grade=ORACLE" }
+  ]
 }

@@ -242,14 +242,17 @@ function Markets({ markets, state, initialQ = '' }) {
           </div>
 
           {/* Phones + tablets: one card per market so every figure is visible without side-scrolling */}
-          <div className="grid gap-3 border-t border-obsidian/10 p-3 sm:grid-cols-2 sm:p-4 lg:hidden">{rows.map(m => { const s = stats(m); return (
+          <div className="grid gap-3 border-t border-obsidian/10 p-3 sm:grid-cols-2 sm:p-4 lg:hidden">{rows.map(m => { const s = stats(m), x = fig(m); return (
             <a key={m.id} href={`#/app/vault/${m.id}`} className="block min-w-0 rounded-xl border border-obsidian/10 bg-white p-4 transition hover:border-obsidian/40 active:bg-paper">
-              <div className="flex items-center justify-between gap-3">
-                <span className="flex min-w-0 items-center gap-3 font-semibold"><Pair a={m.sym} b="GNOT" size={28} /><span className="truncate">{m.sym} / GNOT</span></span>
-                <Oracle m={m} />
+              <div className="flex items-center gap-3">
+                <Pair a={m.sym} b="GNOT" size={28} />
+                <div className="min-w-0 flex-1">
+                  <div className="break-words font-semibold leading-tight">{m.sym} / GNOT</div>
+                  <div className="mt-1"><Oracle m={m} /></div>
+                </div>
               </div>
-              <dl className="mt-4 grid grid-cols-2 gap-x-4 gap-y-3 font-mono text-sm">
-                {(() => { const x = fig(m); return [['Price', x.price], ['LTV / Liq.', `${pct(m.ltv)} / ${pct(m.liq)}`], ['Available', f2(s.avail) + (x.availUsd ? ` (≈ ${x.availUsd})` : '')], ['Collateral locked', x.locked + (x.lockedUsd ? ` (≈ ${x.lockedUsd})` : '')], ['Supply APR', pct(s.s)], ['Borrow APR', pct(s.b)]] })().map(([l, v]) => <div key={l} className="min-w-0"><dt className="font-sans text-xs text-slate">{l}</dt><dd className="mt-0.5 break-words">{v}</dd></div>)}
+              <dl className="mt-4 grid grid-cols-2 gap-x-4 gap-y-4 border-t border-obsidian/10 pt-4 font-mono text-sm">
+                {[['Price', x.price, null], ['LTV / Liq.', `${pct(m.ltv)} / ${pct(m.liq)}`, null], ['Available', f2(s.avail) + ' GNOT', x.availUsd], ['Collateral locked', x.locked, x.lockedUsd], ['Supply APR', pct(s.s), null], ['Borrow APR', pct(s.b), null]].map(([l, v, u]) => <div key={l} className="min-w-0"><dt className="font-sans text-xs text-slate">{l}</dt><dd className="mt-0.5 break-words leading-snug">{v}</dd>{u && <dd className="font-sans text-xs text-slate">≈ {u}</dd>}</div>)}
               </dl>
               <div className="mt-4 flex items-center justify-between border-t border-obsidian/10 pt-3 text-sm font-semibold">Open Vault <span aria-hidden="true">→</span></div>
             </a>) })}</div>

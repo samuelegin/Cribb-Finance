@@ -13,14 +13,14 @@ Each run (every 5 minutes on Railway):
 3. Moves toward your target in steps smaller than the market's jump limit, so a big change never trips the circuit breaker. A crash demo, for example, walks down over several runs.
 4. Sends `SubmitPrice(marketId, price)` and confirms the result on-chain.
 
-Prices are exact integers. `priceGnot` is the price of one whole token in GNOT; the realm price is `priceGnot × 10^12`.
+Prices are exact integers. `priceGnot` is the price of one whole token in GNOT (for a 0-decimal token like WUGNOT, one whole token is 1 ugnot, so 0.000001); the realm price is `priceGnot × 10^12`.
 
 ## Prices
 
 `prices.json`:
 
 ```json
-{ "markets": [ { "marketId": 1, "symbol": "WUGNOT", "priceGnot": "1.0", "mode": "fixed" } ] }
+{ "markets": [ { "marketId": 1, "symbol": "WUGNOT", "priceGnot": "0.000001", "mode": "fixed" } ] }
 ```
 
 - `mode: "fixed"` publishes exactly `priceGnot`.
@@ -55,7 +55,7 @@ If the circuit breaker is tripped, the admin calls `RecoverOracle(marketId)`.
 | `DRY_RUN` | `true` first; `false` to send transactions |
 | `PRICES_JSON` | optional price override |
 
-Optional: `MAX_DEPOSIT_UGNOT` (default 0), `STEP_MARGIN_BPS` (default 200), `MAX_BLOCK_AGE_SECONDS` (120), `RUN_TIMEOUT_SECONDS` (120).
+Optional: `MAX_DEPOSIT_UGNOT` (default 1000000, the storage-deposit cap), `STEP_MARGIN_BPS` (default 200), `MAX_BLOCK_AGE_SECONDS` (120), `RUN_TIMEOUT_SECONDS` (120).
 
 Start with `DRY_RUN=true` and read the logs: each line shows the price it would send. Then switch to `false`.
 

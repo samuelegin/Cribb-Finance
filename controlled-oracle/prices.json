@@ -1,6 +1,6 @@
 {
-  "_readme": "DEMO ONLY. You choose the prices. priceGnot = price of ONE WHOLE collateral token, in GNOT (decimal string). mode 'fixed' publishes exactly priceGnot; 'wobble' adds a small random +/- wobbleBps each run so the demo looks alive. To change a price without redeploying, set the PRICES_JSON env var on Railway (same shape, overrides this file).",
+  "_readme": "DEMO ONLY. You choose the prices. priceGnot = price of ONE WHOLE collateral token, in GNOT. A token with 0 decimals (e.g. WUGNOT on Onyx) has 1 whole token = 1 ugnot = 0.000001 GNOT (decimal string). mode 'fixed' publishes exactly priceGnot; 'wobble' adds a small random +/- wobbleBps each run so the demo looks alive. To change a price without redeploying, set the PRICES_JSON env var on Railway (same shape, overrides this file).",
   "markets": [
-    { "marketId": 1, "symbol": "WUGNOT", "priceGnot": "1.0", "mode": "fixed" }
+    { "marketId": 1, "symbol": "WUGNOT", "priceGnot": "0.000001", "mode": "fixed" }
   ]
 }

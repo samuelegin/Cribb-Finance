@@ -1,0 +1,72 @@
+From 066265ed2d15d77eaca07011d42820414a742e6e Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Fri, 11 Dec 2026 04:26:41 +0100
+Subject: [PATCH] controlled-oracle: fix storage-deposit cap, correct WUGNOT
+ placeholder price
+
+Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01XYKpjDt2Yn9Y2W6JXne6qT
+---
+ controlled-oracle/README.md     | 6 +++---
+ controlled-oracle/prices.json   | 4 ++--
+ controlled-oracle/src/config.js | 2 +-
+ 3 files changed, 6 insertions(+), 6 deletions(-)
+
+diff --git a/controlled-oracle/README.md b/controlled-oracle/README.md
+index f10f3be..6522df1 100644
+--- a/controlled-oracle/README.md
++++ b/controlled-oracle/README.md
+@@ -13,14 +13,14 @@ Each run (every 5 minutes on Railway):
+ 3. Moves toward your target in steps smaller than the market's jump limit, so a big change never trips the circuit breaker. A crash demo, for example, walks down over several runs.
+ 4. Sends `SubmitPrice(marketId, price)` and confirms the result on-chain.
+ 
+-Prices are exact integers. `priceGnot` is the price of one whole token in GNOT; the realm price is `priceGnot × 10^12`.
++Prices are exact integers. `priceGnot` is the price of one whole token in GNOT (for a 0-decimal token like WUGNOT, one whole token is 1 ugnot, so 0.000001); the realm price is `priceGnot × 10^12`.
+ 
+ ## Prices
+ 
+ `prices.json`:
+ 
+ ```json
+-{ "markets": [ { "marketId": 1, "symbol": "WUGNOT", "priceGnot": "1.0", "mode": "fixed" } ] }
++{ "markets": [ { "marketId": 1, "symbol": "WUGNOT", "priceGnot": "0.000001", "mode": "fixed" } ] }
+ ```
+ 
+ - `mode: "fixed"` publishes exactly `priceGnot`.
+@@ -55,7 +55,7 @@ If the circuit breaker is tripped, the admin calls `RecoverOracle(marketId)`.
+ | `DRY_RUN` | `true` first; `false` to send transactions |
+ | `PRICES_JSON` | optional price override |
+ 
+-Optional: `MAX_DEPOSIT_UGNOT` (default 0), `STEP_MARGIN_BPS` (default 200), `MAX_BLOCK_AGE_SECONDS` (120), `RUN_TIMEOUT_SECONDS` (120).
++Optional: `MAX_DEPOSIT_UGNOT` (default 1000000, the storage-deposit cap), `STEP_MARGIN_BPS` (default 200), `MAX_BLOCK_AGE_SECONDS` (120), `RUN_TIMEOUT_SECONDS` (120).
+ 
+ Start with `DRY_RUN=true` and read the logs: each line shows the price it would send. Then switch to `false`.
+ 
+diff --git a/controlled-oracle/prices.json b/controlled-oracle/prices.json
+index c99006a..3d77fae 100644
+--- a/controlled-oracle/prices.json
++++ b/controlled-oracle/prices.json
+@@ -1,6 +1,6 @@
+ {
+-  "_readme": "DEMO ONLY. You choose the prices. priceGnot = price of ONE WHOLE collateral token, in GNOT (decimal string). mode 'fixed' publishes exactly priceGnot; 'wobble' adds a small random +/- wobbleBps each run so the demo looks alive. To change a price without redeploying, set the PRICES_JSON env var on Railway (same shape, overrides this file).",
++  "_readme": "DEMO ONLY. You choose the prices. priceGnot = price of ONE WHOLE collateral token, in GNOT. A token with 0 decimals (e.g. WUGNOT on Onyx) has 1 whole token = 1 ugnot = 0.000001 GNOT (decimal string). mode 'fixed' publishes exactly priceGnot; 'wobble' adds a small random +/- wobbleBps each run so the demo looks alive. To change a price without redeploying, set the PRICES_JSON env var on Railway (same shape, overrides this file).",
+   "markets": [
+-    { "marketId": 1, "symbol": "WUGNOT", "priceGnot": "1.0", "mode": "fixed" }
++    { "marketId": 1, "symbol": "WUGNOT", "priceGnot": "0.000001", "mode": "fixed" }
+   ]
+ }
+diff --git a/controlled-oracle/src/config.js b/controlled-oracle/src/config.js
+index 1bc42b0..d558888 100644
+--- a/controlled-oracle/src/config.js
++++ b/controlled-oracle/src/config.js
+@@ -36,6 +36,6 @@ export function loadConfig(env = process.env, read = p => readFileSync(p, 'utf8'
+     timeoutMs: int('RUN_TIMEOUT_SECONDS', 120) * 1000,
+     // Stay safely under the market's own jump limit (default 2000 bps) so the circuit breaker never trips.
+     stepMarginBps: int('STEP_MARGIN_BPS', 200),
+-    gasWanted: need('GAS_WANTED'), gasFee: need('GAS_FEE_UGNOT'), maxDeposit: String(int('MAX_DEPOSIT_UGNOT', 0)) + 'ugnot',
++    gasWanted: need('GAS_WANTED'), gasFee: need('GAS_FEE_UGNOT'), maxDeposit: String(int('MAX_DEPOSIT_UGNOT', 1000000)), // storage-deposit cap in ugnot, plain number (first price pays a ~0.54 GNOT storage fee)
+   }
+ }
+-- 
+2.43.0
+

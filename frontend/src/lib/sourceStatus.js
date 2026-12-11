@@ -5,8 +5,8 @@
 // Source health is only ever shown as healthy/failed when a fresh, well-formed report says so.
 import { oracleStatus } from './oracleStatus.js'
 
-export const REFERENCE_DISCLOSURE = 'Mainnet reference price \u2014 not Onyx-native market pricing.'
-export const REFERENCE_DETAIL = 'Applies to prices posted by the automated updater, which reads GnoSwap mainnet TWAP data. Prices from other reporters may come from other sources. This app cannot verify the source of any on-chain price.'
+export const REFERENCE_DISCLOSURE = 'Demo oracle \u2014 prices are set by the Cribb team, not derived from a market.'
+export const REFERENCE_DETAIL = 'On this testnet demo a single admin-controlled reporter posts the prices on a schedule. They do not track any real market. This app cannot verify the source of any on-chain price.'
 export const MAX_REPORT_AGE_MS = 20 * 60 * 1000
 
 const ONCHAIN = {

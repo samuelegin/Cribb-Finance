@@ -6,7 +6,7 @@ const NOW = Date.parse('2026-12-06T16:00:00Z')
 const rep = (state, checkedAt = '2026-12-06T15:55:00Z') => ({ version: 1, markets: { 1: { state, checkedAt, source: 'gnoswap-mainnet-reference' } } })
 const m = (o = {}) => ({ id: 1, hasPrice: true, tripped: false, oracleUsable: true, detail: { oracle: { unusableReason: null } }, ...o })
 
-test('exact disclosure wording', () => assert.equal(REFERENCE_DISCLOSURE, 'Mainnet reference price \u2014 not Onyx-native market pricing.'))
+test('exact disclosure wording', () => assert.equal(REFERENCE_DISCLOSURE, 'Demo oracle \u2014 prices are set by the Cribb team, not derived from a market.'))
 
 test('no report, malformed report or unknown market: source is "not reported", never healthy', () => {
   for (const r of [null, undefined, {}, 'x', { version: 2, markets: {} }, { version: 1, markets: {} }, rep('healthy', 'garbage'), rep('fine'), rep('healthy', '2026-12-06T17:00:00Z')]) {

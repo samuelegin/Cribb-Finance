@@ -1,5 +1,7 @@
 # Cribb Finance — Oracle Updater
 
+> **Demo note:** the demo deployment uses `../controlled-oracle/` instead. This updater is kept unchanged and is not scheduled.
+
 > **Status:** Native Onyx GnoSwap TWAP reader implemented and tested. Automated price publication is disabled. This is not an operational production oracle service.
 
 ## 1. Purpose

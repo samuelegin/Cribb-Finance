@@ -13,6 +13,7 @@ Cribb gives every new token, DAO, and DeFi application in the Gno.land ecosystem
 **Status:** Working testnet implementation
 **Security:** Unaudited — not production-ready
 **Network:** Testnet only. Do not use real funds.
+**Oracle:** Demo mode. Prices come from an admin-controlled reporter (see [Demo oracle](#demo-oracle)).
 
 </details>
 
@@ -111,6 +112,8 @@ Cribb uses a Gno-native package and realm architecture.
 | GRC20 adapter                | Collateral approval and transfer integration                                      |
 | JSON views                   | Read-only market, position, and oracle information                                |
 | Frontend                     | React/Vite application with Adena wallet integration                              |
+| Controlled oracle            | Demo price publisher run as a Railway cron job (`controlled-oracle/`)             |
+| GnoSwap updater              | TWAP price reader, disabled (`updater/`)                                          |
 
 ### On-chain packages
 
@@ -167,6 +170,19 @@ These results demonstrate testnet functionality, not financial security or produ
 
 ---
 
+## Demo oracle
+
+For the demo, prices are posted by a **controlled oracle**: a cron job in [`controlled-oracle/`](controlled-oracle/README.md) that submits prices chosen by the team through the realm's normal `SubmitPrice` path. It runs every 5 minutes on Railway (`railway.json`).
+
+- Prices are set in `controlled-oracle/prices.json` or the `PRICES_JSON` Railway variable. Big moves are walked in steps so the circuit breaker does not trip.
+- The reporter wallet must be the only registered reporter, with market quorum 1.
+- The frontend labels the feed as a demo oracle.
+- The original GnoSwap TWAP updater in `updater/` is kept, disabled and unchanged.
+
+This is a trusted price source, not a market oracle. It is for demonstration only.
+
+---
+
 ## Screenshots
 
 | Markets | Create a Cribb |
@@ -186,7 +202,7 @@ These results demonstrate testnet functionality, not financial security or produ
 - Gno v1.8.0
 - Go environment configured for Gno
 - Python 3
-- Node.js 18+
+- Node.js 22
 - npm
 - Adena wallet for frontend testnet interactions
 
@@ -204,6 +220,13 @@ gno test -v ./r/g1faxqz4h5ydulcswfjpykka8umdemmcgj006slm/cribb
 
 python tools/stage_b_checks.py static
 python tools/stage_b_checks.py mutate
+```
+
+### Run the controlled oracle tests
+
+```bash
+npm ci --prefix updater
+npm run oracle:test
 ```
 
 ### Run the frontend
@@ -245,7 +268,7 @@ The protocol is an experimental testnet implementation. A successful deployment 
 
 Important limitations include:
 
-- **Oracle trust assumptions:** The reporter-based oracle introduces trust and manipulation risks.
+- **Oracle trust assumptions:** The demo oracle is fully admin-controlled, and the underlying reporter model carries trust and manipulation risks.
 - **Oracle availability:** A thin reporter quorum or oracle failure can affect borrowing, withdrawals, and liquidations.
 - **Liquidation verification:** Liquidation behavior requires further dedicated testing.
 - **External token integration:** GRC20 registry and transfer behavior must be validated against the relevant deployed implementations.
@@ -269,7 +292,7 @@ Cribb's long-term vision is to become a unified credit and liquidity layer for t
 | Completed   | Frontend wallet integration and lending lifecycle                                                                                                                                                         |
 | In progress | Security review and additional adversarial testing                                                                                                                                                        |
 | Planned     | Dedicated liquidation testing and oracle improvements                                                                                                                                                     |
-| Planned     | **GnoSwap oracle integration:** Integrate GnoSwap market data and pricing infrastructure to strengthen collateral price discovery and reduce reliance on the initial reporter-based oracle model            |
+| Planned     | **GnoSwap oracle integration** (the TWAP reader in `updater/` is built but disabled): Integrate GnoSwap market data and pricing infrastructure to strengthen collateral price discovery and reduce reliance on the initial reporter-based oracle model            |
 | Planned     | **Unified token launch and liquidity:** Enable builders to launch GRC20 tokens and access Cribb market creation and liquidity provisioning from one interface                                             |
 | Planned     | **Launch-to-lending experience:** Connect token launches, immediate liquidity provisioning, and lending market creation so new projects can move from token creation to financial utility in one place   |
 | Planned     | **Intent-based interactions:** Allow users to express financial goals, such as supplying liquidity, borrowing, or managing positions, through simplified intent-based workflows                           |
@@ -310,12 +333,3 @@ Cribb Finance is released under the MIT License. See [`LICENSE`](LICENSE).
 **Built for Gno.land.**
 
 *Permissionless markets. Isolated risk. Composable credit.*
-
-
-## Automated oracle updater (experimental, not yet deployed)
-
-An off-chain cron job in `updater/` can submit GnoSwap ORACLE-grade TWAP prices through the existing reporter mechanism. It sends nothing by default (`DRY_RUN=true`), has no asset enabled, and cannot verify the observation time of a price. On-chain oracle rules are unchanged.
-
-> **Mainnet reference price — not Onyx-native market pricing.** The GnoSwap API reflects mainnet. These prices are not verified Onyx market prices.
-
-The on-chain market price is the **median of all fresh registered reporters**, so a second reporter (for example the admin wallet) changes it. See `updater/README.md` and `updater/REPORTERS.md`; contract changes are only proposed in `contracts/PROPOSAL_MARKET_RISK_CAPS.md`.

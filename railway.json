@@ -1,5 +1,9 @@
 {
   "$schema": "https://railway.com/railway.schema.json",
   "build": { "buildCommand": "npm ci --prefix updater" },
-  "deploy": { "startCommand": "node updater/src/index.js", "cronSchedule": null, "restartPolicyType": "NEVER" }
+  "deploy": {
+    "startCommand": "node controlled-oracle/src/index.js",
+    "cronSchedule": "*/5 * * * *",
+    "restartPolicyType": "NEVER"
+  }
 }

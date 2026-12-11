@@ -1,5 +1,9 @@
 {
   "name": "cribb-finance",
   "private": true,
-  "engines": { "node": "22.x" }
+  "engines": { "node": "22.x" },
+  "scripts": {
+    "oracle": "node controlled-oracle/src/index.js",
+    "oracle:test": "node --test controlled-oracle/test/*.test.mjs"
+  }
 }

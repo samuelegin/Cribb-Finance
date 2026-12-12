@@ -9,10 +9,6 @@ import (
 	pcribb "gno.land/p/g1faxqz4h5ydulcswfjpykka8umdemmcgj006slm/cribb"
 )
 
-// STAGE B tests: read-only views and the primitive-argument CreateMarket.
-
-// ---- a minimal strict JSON well-formedness checker (the views must be JSON) ----
-
 type jp struct {
 	s string
 	i int

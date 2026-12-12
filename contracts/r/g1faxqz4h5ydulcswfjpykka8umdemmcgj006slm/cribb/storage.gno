@@ -8,28 +8,15 @@ import (
 	pcribb "gno.land/p/g1faxqz4h5ydulcswfjpykka8umdemmcgj006slm/cribb"
 )
 
-// MILESTONE 02 - UNAUDITED. NOT PRODUCTION READY.
-// NOTE: the AVL package is documented upstream as unaudited; see SECURITY_NOTES.md.
-
-// MaxReporters bounds the reporter registry so oracle loops have bounded gas.
 const MaxReporters uint64 = 32
 
-// MarketState is the complete, independent state of one isolated market.
-// The Milestone 01 pure `Market` is embedded as field M and is never modified
-// by this package except through Milestone 01 functions or by the explicit
-// accounting identities documented in ARCHITECTURE.md.
 type MarketState struct {
-	ID            uint64
-	TokenPath     string
-	Creator       address
+	ID  uint64
+	TokenPath string
+	Creator address
 	CreatedHeight uint64
 	InitialConfig pcribb.RiskConfig // frozen copy; M.Config must always equal it
-	M             pcribb.Market
-
-	// Cash is the ugnot economically belonging to this market:
-	//   Cash == M.TotalSupplyAssets + M.TotalReserves - M.TotalBorrowAssets
-	// (checked after every state change). Reserves are included in Cash but
-	// are not lendable (see pcribb.AvailableLiquidity).
+	M  pcribb.Market
 	Cash uint64
 
 	TotalCollateral uint64 // sum of all positions' collateral (token base units)
@@ -41,9 +28,9 @@ type MarketState struct {
 	Paused bool
 
 	// Oracle state (per market).
-	MinQuorum     uint64
-	Price         pcribb.PriceObservation // last ACCEPTED aggregated price
-	HasPrice      bool
+	MinQuorum  uint64
+	Price pcribb.PriceObservation // last ACCEPTED aggregated price
+	HasPrice bool
 	OracleTripped bool // circuit breaker rejected a quorum price; needs recovery
 }
 
@@ -58,17 +45,11 @@ type AuditRecord struct {
 	Detail   string
 }
 
-// Env is everything an operation needs from the chain, passed explicitly so the
-// accounting engine is deterministic and testable without chain state.
 type Env struct {
 	Caller address
 	Self   address // the realm's own address
 	Height uint64
 	Bank   NativeBank
-	// Tokens resolves collateral tokens for THIS call only. It is supplied by
-	// the chain adapter (newEnv, from productionResolver(cur) in production)
-	// and is never stored in package or engine state. A nil Tokens fails
-	// closed (see Env.resolver).
 	Tokens TokenResolver
 }
 
@@ -77,17 +58,17 @@ type Engine struct {
 	admin        address
 	pendingAdmin address
 
-	markets      *avl.Tree // padID -> MarketState
-	positions    *avl.Tree // padID/addr -> pcribb.Position
-	tokenIndex   *avl.Tree // token path -> market id (uint64)
-	reporters    *avl.Tree // addr -> registration height (uint64)
+	markets *avl.Tree // padID -> MarketState
+	positions *avl.Tree // padID/addr -> pcribb.Position
+	tokenIndex *avl.Tree // token path -> market id (uint64)
+	reporters *avl.Tree // addr -> registration height (uint64)
 	observations *avl.Tree // padID/addr -> pcribb.PriceObservation
-	audit        *avl.Tree // padSeq -> AuditRecord
+	audit *avl.Tree // padSeq -> AuditRecord
 
 	nextMarketID uint64
 	nextAuditSeq uint64
 	totalCash    uint64 // sum of MarketState.Cash over all markets
-	locked       bool   // reentrancy lock
+	locked  bool   // reentrancy lock
 }
 
 func newEngine(admin address) *Engine {
@@ -158,13 +139,10 @@ func (e *Engine) setPos(id uint64, a address, p pcribb.Position) {
 	e.positions.Set(posKey(id, a), p)
 }
 
-// snapshot captures exactly the state one operation may change, so a failed
-// external call can be undone explicitly (in addition to the VM's own
-// rollback, whose behaviour is an unverified assumption).
 type snapshot struct {
-	ms        MarketState
-	owner     address
-	pos       pcribb.Position
+	ms MarketState
+	owner address
+	pos pcribb.Position
 	totalCash uint64
 }
 
@@ -229,8 +207,6 @@ func checkMarket(ms MarketState) error {
 	return nil
 }
 
-// positionDebt is the ugnot a position owes, rounded UP, capped at the
-// market's total borrow assets; the last borrower owes exactly the remainder.
 func positionDebt(m pcribb.Market, shares uint64) (uint64, error) {
 	if shares == 0 {
 		return 0, nil
@@ -257,8 +233,6 @@ func (e *Engine) accrue(ms *MarketState, now uint64) error {
 	return nil
 }
 
-// checkNativeBacking requires the realm's real ugnot balance to cover the
-// accounted cash of ALL markets plus any coins about to be sent out.
 func (e *Engine) checkNativeBacking(env Env, newTotalCash, outgoing uint64) error {
 	need, err := pcribb.SafeAdd(newTotalCash, outgoing)
 	if err != nil {

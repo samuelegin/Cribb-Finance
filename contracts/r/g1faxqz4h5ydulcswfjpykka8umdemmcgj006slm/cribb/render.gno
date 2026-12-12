@@ -1,7 +1,5 @@
 package cribb
 
-// MILESTONE 02 - UNAUDITED. Read-only overview of markets.
-
 func Render(path string) string {
 	out := "# Cribb Finance (Milestone 02, unaudited, not production ready)\n\n"
 	out += "Markets: " + u64s(uint64(eng.markets.Size())) + "  |  Total accounted cash (ugnot): " + u64s(eng.totalCash) + "\n\n"

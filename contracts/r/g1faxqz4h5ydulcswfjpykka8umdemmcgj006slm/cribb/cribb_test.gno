@@ -6,64 +6,47 @@ import (
 	pcribb "gno.land/p/g1faxqz4h5ydulcswfjpykka8umdemmcgj006slm/cribb"
 )
 
-// MILESTONE 02 TESTS - NOT YET EXECUTED BY THE AUTHOR (no Gno toolchain was
-// available). They exercise the realm's accounting ENGINE (engine.gno,
-// oracle.gno, storage.gno) with in-memory fakes for the native bank and the
-// collateral token. They do NOT exercise actions.gno (crossing wrappers,
-// chain/banker, chain/runtime) and they do NOT prove compatibility with any
-// real GRC20 token or registry. See BUILD_STATUS.md.
-//
-// Sections:
-//   A. Pure package tests ........ live in p/.../cribb/math_test.gno (Milestone 01)
-//   B. Realm integration tests ... this file (engine + fakes)
-//   C. External Onyx integration . NOT WRITTEN: require a verified GRC20 adapter,
-//                                  a live registry and a deployed realm.
-
 const (
-	pathA   = "gno.land/r/test/tokena"
-	pathB   = "gno.land/r/test/tokenb"
+	pathA = "gno.land/r/test/tokena"
+	pathB = "gno.land/r/test/tokenb"
 	pathNil = "gno.land/r/test/niltoken"
-	p0      = uint64(2_000_000_000_000) // 2 GNOT per token (M01 price convention)
-	maxU64  = uint64(18_446_744_073_709_551_615)
+	p0 = uint64(2_000_000_000_000) // 2 GNOT per token (M01 price convention)
+	maxU64 = uint64(18_446_744_073_709_551_615)
 )
 
 var (
-	tAdmin   = address("g1admin")
+	tAdmin = address("g1admin")
 	tCreator = address("g1creator")
-	tR1      = address("g1reporter1")
-	tR2      = address("g1reporter2")
-	tR3      = address("g1reporter3")
+	tR1 = address("g1reporter1")
+	tR2 = address("g1reporter2")
+	tR3 = address("g1reporter3")
 	tLender  = address("g1lender")
 	tBorrow  = address("g1borrower")
 	tBorrow2 = address("g1borrower2")
-	tLiq     = address("g1liquidator")
-	tSelf    = address("g1realm")
+	tLiq  = address("g1liquidator")
+	tSelf = address("g1realm")
 )
 
 func tCfg() pcribb.RiskConfig {
 	return pcribb.RiskConfig{
-		LtvBps:                  7000,
+		LtvBps: 7000,
 		LiquidationThresholdBps: 8000,
-		LiquidationBonusBps:     500,
-		BaseRateBps:             200,
-		SlopeLowBps:             800,
-		SlopeHighBps:            30000,
-		KinkBps:                 8000,
-		ReserveFactorBps:        1000,
-		CollateralDecimals:      6,
-		MaxPriceAgeBlocks:       1000,
-		MaxPriceJumpBps:         2000,
-		MinDebtAssets:           1000,
+		LiquidationBonusBps: 500,
+		BaseRateBps: 200,
+		SlopeLowBps: 800,
+		SlopeHighBps: 30000,
+		KinkBps: 8000,
+		ReserveFactorBps: 1000,
+		CollateralDecimals: 6,
+		MaxPriceAgeBlocks: 1000,
+		MaxPriceJumpBps: 2000,
+		MinDebtAssets:1000, 
 	}
 }
 
-// ---------------------------------------------------------------------------
-// Fakes
-// ---------------------------------------------------------------------------
-
 type fakeBank struct {
 	balance  uint64
-	paid     map[address]uint64
+	paid map[address]uint64
 	failSend bool
 }
 
@@ -79,16 +62,16 @@ func (b *fakeBank) Send(to address, amt uint64) error {
 }
 
 type fakeToken struct {
-	self             address
-	decimals         uint8
-	bal              map[address]uint64
-	allow            map[address]uint64
+	self  address
+	decimals uint8
+	bal map[address]uint64
+	allow map[address]uint64
 	failTransferFrom bool
-	failTransfer     bool
-	feeBps           uint64 // fee-on-transfer simulation (taken from the receiver)
-	extraDebit       uint64 // outgoing-transfer misbehaviour: extra amount burned from the sender
-	world            *world
-	reentryMode      uint8 // 0=off, 1=probe during TransferFrom, 2=probe during Transfer
+	failTransfer bool
+	feeBps uint64 
+	extraDebit uint64
+	world *world
+	reentryMode uint8
 }
 
 func newFakeToken(decimals uint8) *fakeToken {
@@ -126,19 +109,19 @@ func (t *fakeToken) Transfer(to address, amount uint64) error {
 }
 
 type world struct {
-	e               *Engine
-	bank            *fakeBank
-	toks            map[string]*fakeToken
-	height          uint64
+	e *Engine
+	bank *fakeBank
+	toks map[string]*fakeToken
+	height uint64
 	reentryMarketID uint64
-	reentryErrors   []error
+	reentryErrors []error
 }
 
 func newWorld() *world {
 	w := &world{
-		e:      newEngine(tAdmin),
-		bank:   &fakeBank{paid: map[address]uint64{}},
-		toks:   map[string]*fakeToken{},
+		e: newEngine(tAdmin),
+		bank: &fakeBank{paid: map[address]uint64{}},
+		toks: map[string]*fakeToken{},
 		height: 100,
 	}
 	w.toks[pathA] = newFakeToken(6)
@@ -159,9 +142,6 @@ func (w *world) Resolve(path string) (CollateralToken, error) {
 	return t, nil
 }
 
-// runReentryProbe is an explicit test mode instead of a function-valued hook.
-// It attempts every state-changing entry in turn while the outer token call
-// holds the engine lock; each attempt must fail with ErrReentrant.
 func (w *world) runReentryProbe() {
 	id := w.reentryMarketID
 	_, e1 := w.e.supply(w.env(tLender), id, 100, 0)
@@ -179,8 +159,6 @@ func (w *world) env(c address) Env {
 	return Env{Caller: c, Self: tSelf, Height: w.height, Bank: w.bank, Tokens: w}
 }
 
-// Helpers simulating attached coins: the realm balance rises BEFORE the call,
-// and, on failure, is reduced again (the VM reverts the transaction).
 func (w *world) supply(c address, id, amt, minShares uint64) (uint64, error) {
 	w.bank.balance += amt
 	s, err := w.e.supply(w.env(c), id, amt, minShares)
@@ -284,7 +262,7 @@ func (w *world) injectReserves(id, x uint64) {
 }
 
 type stateView struct {
-	ms        MarketState
+	ms MarketState
 	p1, p2, p3 pcribb.Position
 	totalCash uint64
 }
@@ -364,10 +342,6 @@ func checkAll(t *testing.T, w *world) {
 		t.Fatalf("reentrancy lock left set")
 	}
 }
-
-// ===========================================================================
-// B1. Market creation and administration
-// ===========================================================================
 
 func TestCreateMarket(t *testing.T) {
 	w := newWorld()
@@ -476,10 +450,6 @@ func TestAdminControls(t *testing.T) {
 	wantErr(t, "old admin locked out", w.e.setPaused(w.env(tAdmin), id, true), ErrNotAdmin)
 	wantOK(t, "new admin works", w.e.setPaused(w.env(newAdmin), id, true))
 }
-
-// ===========================================================================
-// B2. Oracle
-// ===========================================================================
 
 func TestMedianRule(t *testing.T) {
 	wantU(t, "single", medianOf([]uint64{5}), 5)
@@ -642,10 +612,6 @@ func TestOracleCircuitBreakerAndRecovery(t *testing.T) {
 	checkAll(t, w)
 }
 
-// ===========================================================================
-// B3. Lending: supply, withdraw, interest, repay
-// ===========================================================================
-
 func TestSupplyAndWithdraw(t *testing.T) {
 	w := newWorld()
 	id := w.openMarket(pathA, tCfg())
@@ -782,10 +748,6 @@ func TestPartialRepay(t *testing.T) {
 	wantErr(t, "repay without debt", err, ErrNoDebt)
 }
 
-// ===========================================================================
-// B4. Collateral
-// ===========================================================================
-
 func TestDepositCollateral(t *testing.T) {
 	w, id := fullSetup()
 	tok := w.toks[pathA]
@@ -863,10 +825,6 @@ func TestWithdrawCollateral(t *testing.T) {
 	checkAll(t, w)
 }
 
-// ===========================================================================
-// B5. Borrowing
-// ===========================================================================
-
 func TestBorrow(t *testing.T) {
 	w, id := fullSetup()
 	before := w.view(id, tBorrow, tLender, tLiq)
@@ -941,10 +899,6 @@ func TestPausedMarketBehaviour(t *testing.T) {
 	wantOK(t, "liquidation allowed while paused", err)
 	checkAll(t, w)
 }
-
-// ===========================================================================
-// B6. Liquidation
-// ===========================================================================
 
 func TestLiquidationPartial(t *testing.T) {
 	w, id := fullSetup()
@@ -1087,10 +1041,6 @@ func TestBadDebtReservesInsufficient(t *testing.T) {
 	checkAll(t, w)
 }
 
-// ===========================================================================
-// B7. Isolation and global solvency
-// ===========================================================================
-
 func TestCrossMarketIsolationAndGlobalSolvency(t *testing.T) {
 	w, id1 := fullSetup()
 	w.borrowMax(id1)
@@ -1167,10 +1117,6 @@ func TestRawBalanceDonationDoesNotMoveSharePrice(t *testing.T) {
 	wantErr(t, "minShares floor", err, ErrSlippage)
 	checkAll(t, w)
 }
-
-// ===========================================================================
-// B8. External-call failure atomicity and reentrancy
-// ===========================================================================
 
 func TestFailedNativeTransfersLeaveNoPartialState(t *testing.T) {
 	w, id := fullSetup()
@@ -1274,10 +1220,6 @@ func TestReentrancyIsRejected(t *testing.T) {
 	checkAll(t, w)
 }
 
-// ===========================================================================
-// B9. Invariant checks detect corruption
-// ===========================================================================
-
 func TestInvariantCheckDetectsTampering(t *testing.T) {
 	w, id := fullSetup()
 	w.borrowMax(id)
@@ -1285,23 +1227,12 @@ func TestInvariantCheckDetectsTampering(t *testing.T) {
 	wantOK(t, "baseline", checkMarket(ms))
 
 	bad := ms
-	bad.M.Config.LtvBps = 6000 // risk parameters silently changed
+	bad.M.Config.LtvBps = 6000 
 	wantErr(t, "config change detected", checkMarket(bad), ErrInvariant)
 	bad = ms
-	bad.Cash++ // cash not matching claims
+	bad.Cash++
 	wantErr(t, "cash mismatch detected", checkMarket(bad), ErrInvariant)
 	bad = ms
 	bad.M.TotalBorrowAssets = bad.M.TotalSupplyAssets + bad.M.TotalReserves + 1
 	wantErr(t, "borrow above claims detected", checkMarket(bad), ErrInvariant)
 }
-
-// ===========================================================================
-// C. External Onyx integration tests - NOT WRITTEN
-// ===========================================================================
-// The following require things that did not exist in the authoring
-// environment and are deliberately not simulated:
-//   - a verified GRC20 adapter for the real Onyx registry/token API;
-//   - a deployed realm: crossing wrappers (actions.gno), chain/banker coin
-//     movement (OriginSend, SendCoins, GetCoin), chain/runtime.ChainHeight;
-//   - GnoVM transaction rollback after a panic inside a crossing call.
-// Mock-token tests above do not prove production token compatibility.

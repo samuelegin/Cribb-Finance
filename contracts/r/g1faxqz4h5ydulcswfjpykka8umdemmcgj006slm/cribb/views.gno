@@ -6,20 +6,6 @@ import (
 	pcribb "gno.land/p/g1faxqz4h5ydulcswfjpykka8umdemmcgj006slm/cribb"
 )
 
-// STAGE B - UNAUDITED. READ-ONLY VIEWS (no state change, no crossing, no coins).
-//
-// Output conventions (frontend ABI, see docs/ABI.md):
-//   - JSON text. EVERY uint64 is a quoted decimal string (JavaScript numbers lose
-//     precision above 2^53). Booleans are JSON booleans; "unknown" values are null.
-//   - `asOfHeight` is supplied by the caller (the frontend reads the latest block
-//     height over RPC). The views deliberately do NOT read the chain height: how
-//     a query context reports it was not verified. With asOfHeight 0, or a
-//     height not above the market's last accrual, stored values are returned
-//     ("accrued":false) and price usability is reported as unknown (null).
-//   - Unknown market: panics with ErrUnknownMarket (a query error).
-//
-// Views never write: they work on copies and call only pure functions.
-
 func jq(s string) string {
 	out := "\""
 	for i := 0; i < len(s); i++ {
@@ -55,9 +41,6 @@ func mustMarket(id uint64) MarketState {
 	return ms
 }
 
-// marketAsOf returns the market with interest accrued to asOf on a COPY. It
-// reports whether accrual was applied; on any accrual error the stored values
-// are returned unchanged.
 func marketAsOf(ms MarketState, asOf uint64) (pcribb.Market, bool) {
 	if asOf <= ms.M.LastAccrualHeight {
 		return ms.M, false
@@ -72,8 +55,6 @@ func marketAsOf(ms MarketState, asOf uint64) (pcribb.Market, bool) {
 // MarketCount is the number of markets; ids run 1..MarketCount.
 func MarketCount() uint64 { return uint64(eng.markets.Size()) }
 
-// MarketJSON describes one market: identity, full risk config, accounting
-// totals (accrued to asOfHeight when possible), rate and oracle status.
 func MarketJSON(marketID uint64, asOfHeight uint64) string {
 	ms := mustMarket(marketID)
 	m, accrued := marketAsOf(ms, asOfHeight)
@@ -266,13 +247,6 @@ func OracleJSON(marketID uint64, asOfHeight uint64) string {
 		jf("minQuorum", jn(ms.MinQuorum)) + "," + jf("reporters", out+"]") + "}"
 }
 
-// realmPath is this realm's package path. It is the same path the realm is
-// deployed under (the namespace owner's address is part of it) and is used only
-// to derive the realm's own address.
 const realmPath = "gno.land/r/g1faxqz4h5ydulcswfjpykka8umdemmcgj006slm/cribb"
 
-// RealmAddress is the address users must grant a GRC20 allowance to before
-// DepositCollateral: grc20reg.TransferFrom spends as the CALLING REALM, i.e. this
-// address. Returning it from the realm removes a hand-configured value that
-// could silently point allowances at the wrong account.
 func RealmAddress() string { return string(chain.PackageAddress(realmPath)) }

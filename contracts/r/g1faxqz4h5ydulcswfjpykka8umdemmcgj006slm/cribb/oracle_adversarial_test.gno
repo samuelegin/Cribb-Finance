@@ -5,10 +5,6 @@ import (
 	"testing"
 )
 
-// STAGE B oracle tests: behaviour at the trust boundaries, through the REAL
-// entry points with a REAL GRC20 collateral token. These pin down what the
-// oracle does and does NOT protect against (see SECURITY_NOTES.md, "Oracle").
-
 func xRemoveReporter(cur realm, c runtime.Realm, r address) {
 	testing.SetRealm(c)
 	RemoveReporter(cross(cur), r)
@@ -39,8 +35,6 @@ func TestOracleNonReporterCannotSubmit(cur realm, t *testing.T) {
 	wantPanic(t, "non-admin remove", func() { xRemoveReporter(cross(cur), userR(gAddr("rep1")), gAddr("rep2")) }, string(ErrNotAdmin))
 }
 
-// With three fresh reporters one liar cannot move the median, whichever
-// reporter (and so whichever position in address order) the liar is.
 func TestOracleOneLiarAmongThreeCannotMovePrice(cur realm, t *testing.T) {
 	w := newGWorld(cross(cur), t)
 	defer w.restore()
@@ -62,19 +56,14 @@ func TestOracleOneLiarAmongThreeCannotMovePrice(cur realm, t *testing.T) {
 	}
 }
 
-// With only TWO fresh reporters (quorum 2) one liar has half the weight: the
-// mean jumps out of the band and trips the breaker. That is a denial of service
-// (borrow/withdraw/liquidate blocked), not a price takeover, and it is
-// recoverable: remove the liar, add an honest reporter, the next in-band
-// aggregate clears the trip. THIS TEST DOCUMENTS A RESIDUAL RISK; it does not
-// claim the oracle is manipulation-proof.
+
 func TestOracleThinQuorumLiarTripsBreakerAndRecovery(cur realm, t *testing.T) {
 	w := newGWorld(cross(cur), t)
 	defer w.restore()
 	noCoins()
 	xRemoveReporter(cross(cur), userR(initialAdmin), gAddr("rep3"))
 	xSubmitPrice(cross(cur), userR(gAddr("rep1")), w.id, p0)
-	xSubmitPrice(cross(cur), userR(gAddr("rep2")), w.id, p0*3) // liar: mean = 2*p0, +100%
+	xSubmitPrice(cross(cur), userR(gAddr("rep2")), w.id, p0*3)
 	ms, _ := eng.getMarket(w.id)
 	wantTrue(t, "breaker tripped", ms.OracleTripped)
 	wantU(t, "last accepted price kept", ms.Price.Price, p0)
@@ -96,10 +85,6 @@ func TestOracleThinQuorumLiarTripsBreakerAndRecovery(cur realm, t *testing.T) {
 	wantTrue(t, "price usable again", err == nil)
 }
 
-// A first price is bounded only by what reporters submit (there is no previous
-// price to compare with). If it is absurd the market is unusable until a sane
-// quorum trips the breaker and the administrator recovers. Pinned so the
-// behaviour is visible, not hidden.
 func TestOracleAbsurdFirstPriceIsRecoverableOnlyByAdmin(cur realm, t *testing.T) {
 	saved := eng
 	defer func() { eng = saved; noCoins() }()

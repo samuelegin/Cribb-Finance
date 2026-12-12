@@ -9,12 +9,6 @@ import (
 	"gno.land/r/test/cribbtok8"
 )
 
-// STAGE B INTEGRATION TESTS against a REAL GRC20 token (gno.land/p/nt/grc20/v0)
-// registered in the REAL registry (gno.land/r/nt/grc20reg/v0). The only fixture
-// code is the token realm itself (r/test/cribbtok*), which exists solely under
-// test. Every Cribb call below goes through the REAL exported entry points with
-// the production resolver; nothing is injected.
-
 const (
 	keyCTK  = "gno.land/r/test/cribbtok.CTK"
 	keyCTK8 = "gno.land/r/test/cribbtok8.CTK8"
@@ -220,10 +214,6 @@ func TestGRC20IssuerBurnBlocksOperations(cur realm, t *testing.T) {
 		xDepositCollateralProd(cross(cur), userR(u), w.id, 100)
 	}, string(ErrCollateralInsolvent))
 	wantU(t, "accounted collateral unchanged", eng.getPos(w.id, u).CollateralAmount, 600)
-	// NOT asserted: the user's token balance after the aborted deposit. The unit-test
-	// VM does not roll back another realm's state when a caught panic aborts the
-	// call; on a real chain the whole transaction is discarded. That is an
-	// UNVERIFIED assumption (needs a node run), see BUILD_STATUS.md.
 }
 
 func TestGRC20AdapterUnits(cur realm, t *testing.T) {

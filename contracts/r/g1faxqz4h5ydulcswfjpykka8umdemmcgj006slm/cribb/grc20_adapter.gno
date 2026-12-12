@@ -5,24 +5,6 @@ import (
 	"gno.land/r/nt/grc20reg/v0"
 )
 
-// STAGE B - UNAUDITED. NOT PRODUCTION READY. NOT DEPLOYED.
-//
-// Production collateral adapter over the Onyx GRC20 registry
-// (gno.land/r/nt/grc20reg/v0) and gno.land/p/nt/grc20/v0.
-//
-// API facts used (read from the Gno v1.8.0 sources, see BUILD_STATUS.md):
-//   - grc20reg.Get(key) *grc20.Token, nil when unknown. Key = "<realm path>.<SYMBOL>".
-//   - grc20reg.TransferFrom(_ int, rlm realm, key, from, to, amount int64) and
-//     grc20reg.Transfer(_ int, rlm realm, key, to, amount int64) are NON-crossing
-//     and use the realm of the passed live `rlm` as actor/spender, so the SPENDER
-//     of TransferFrom is Cribb's realm address: users must Approve that address
-//     on the token's own realm. They PANIC on failure (no error return).
-//   - Token.GetDecimals() int, Token.BalanceOf(addr) int64, Token.Allowance(o, s) int64.
-//
-// The adapter holds the live `cur` and therefore exists for ONE call only (see
-// productionResolver). A token panic aborts the whole transaction; nothing is
-// recovered here, so no state change can survive a failed token movement.
-
 const (
 	maxTokenKeyLen    = 256
 	grc20MaxDecimals  = 18

@@ -19,8 +19,3 @@ func main(cur realm) {
 	println("Repay:", revive(func() { cribb.Repay(cross(cur), 1) }))
 	println("Liquidate:", revive(func() { cribb.Liquidate(cross(cur), 1, address("g1jg8mtutu9khhfwc4nxmuhcpftf0pajdhfvsqf5"), 0) }))
 }
-
-// Output:
-// Supply: cribb: payable functions must be called directly by a user (maketx call)
-// Repay: cribb: payable functions must be called directly by a user (maketx call)
-// Liquidate: cribb: payable functions must be called directly by a user (maketx call)

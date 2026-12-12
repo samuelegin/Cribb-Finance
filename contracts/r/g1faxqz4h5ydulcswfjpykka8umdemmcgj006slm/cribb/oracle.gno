@@ -4,23 +4,6 @@ import (
 	pcribb "gno.land/p/g1faxqz4h5ydulcswfjpykka8umdemmcgj006slm/cribb"
 )
 
-// MILESTONE 02 - UNAUDITED. NOT PRODUCTION READY.
-//
-// Oracle model (global reporter registry, per-market quorum):
-//   - The administrator maintains ONE registry of authorized reporters.
-//   - Each reporter stores ONE latest observation per market (keyed by
-//     market and reporter), so a reporter can only overwrite its own entry.
-//   - Observation height is always the real chain height; callers cannot set it.
-//   - An observation is FRESH if height <= now and now-height <= MaxPriceAgeBlocks.
-//   - Quorum = number of registered reporters with a fresh observation
-//     (each reporter counts once). Removed reporters no longer count.
-//   - Aggregate = median of fresh prices; even count -> floor((a+b)/2) of the
-//     two middle sorted values, computed as a + (b-a)/2.
-//   - The aggregate is checked with the Milestone 01 ValidatePrice against the
-//     last accepted price. A jump beyond MaxPriceJumpBps trips the circuit
-//     breaker (OracleTripped); the old price is kept but is not usable.
-//   - NONE of this authenticates the truth of a price. See SECURITY_NOTES.md.
-
 func (e *Engine) isReporter(a address) bool {
 	_, ok := avlGet(e.reporters, string(a))
 	return ok

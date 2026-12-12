@@ -1,16 +1,12 @@
 package cribb
 
-// MILESTONE 01 - UNAUDITED. NOT PRODUCTION READY.
-//
 // This file uses no imports and only core language features (integers,
 // structs, loops). It deliberately avoids math/bits, math/big and
 // math/overflow so that it does not depend on which of those exist in a given
 // Gno release.
 
-// ---------------------------------------------------------------------------
-// 192-bit helpers
-// ---------------------------------------------------------------------------
 
+// 192-bit helpers
 const mask32 uint64 = 0xFFFFFFFF
 
 // u192 is an unsigned 192-bit integer: w2*2^128 + w1*2^64 + w0.
@@ -84,21 +80,16 @@ func divmod192(n u192, d uint64) (u192, uint64) {
 	var q u192
 	var r uint64
 	for i := top; i >= 0; i-- {
-		carry := r >> 63 // bit shifted out of r; true value is then >= 2^64 > d
+		carry := r >> 63
 		r = (r << 1) | bitAt(n, i)
 		if carry == 1 || r >= d {
-			r -= d // wraps correctly when carry == 1: true result < d < 2^64
+			r -= d 
 			q = setBit(q, i)
 		}
 	}
 	return q, r
 }
 
-// mulDivFull computes (a*b*c) / (d1*d2) with a 192-bit numerator and two
-// sequential divisions. floor(floor(x/d1)/d2) == floor(x/(d1*d2)), and the
-// round-up correction below is exact (the total remainder is non-zero iff
-// either partial remainder is non-zero), so both roundings are exact for the
-// combined denominator. The final result must fit in uint64.
 func mulDivFull(a, b, c, d1, d2 uint64, roundUp bool) (uint64, error) {
 	if d1 == 0 || d2 == 0 {
 		return 0, ErrDivisionByZero
@@ -125,10 +116,6 @@ func mulDivFull(a, b, c, d1, d2 uint64, roundUp bool) (uint64, error) {
 	}
 	return res, nil
 }
-
-// ---------------------------------------------------------------------------
-// Checked arithmetic
-// ---------------------------------------------------------------------------
 
 // SafeAdd returns a+b or ErrOverflow.
 func SafeAdd(a, b uint64) (uint64, error) {
@@ -167,27 +154,18 @@ func MulDivUp(a, b, d uint64) (uint64, error) {
 	return mulDivFull(a, b, 1, d, 1, true)
 }
 
-// ---------------------------------------------------------------------------
-// Risk configuration
-// ---------------------------------------------------------------------------
-
-// ValidateRiskConfig rejects any configuration that could break the math or
-// make liquidation unable to recover debt.
 func ValidateRiskConfig(cfg RiskConfig) error {
 	if cfg.LtvBps == 0 || cfg.LtvBps > MaxLtvBps {
 		return ErrInvalidLtv
 	}
-	// The threshold must be strictly above the max LTV so a freshly opened
-	// position is never instantly liquidatable.
+
 	if cfg.LiquidationThresholdBps <= cfg.LtvBps || cfg.LiquidationThresholdBps > BpsScale {
 		return ErrInvalidThreshold
 	}
 	if cfg.LiquidationBonusBps == 0 || cfg.LiquidationBonusBps > MaxLiquidationBonusBps {
 		return ErrInvalidBonus
 	}
-	// At the threshold, collateral value must still cover debt plus bonus:
-	// LT * (1 + bonus) <= 1.  (Both factors are already range-checked, so the
-	// multiplication cannot overflow.)
+
 	if cfg.LiquidationThresholdBps*(BpsScale+cfg.LiquidationBonusBps) > BpsScale*BpsScale {
 		return ErrLiquidationUnsafe
 	}
@@ -227,13 +205,7 @@ func CollateralUnit(decimals uint8) (uint64, error) {
 	return unit, nil
 }
 
-// ---------------------------------------------------------------------------
-// Liquidity, utilization, rates
-// ---------------------------------------------------------------------------
 
-// AvailableLiquidity returns the lendable cash: TotalSupplyAssets minus
-// TotalBorrowAssets, floored at zero (bad debt can make borrows exceed
-// supply). Reserves are not lendable and are not included.
 func AvailableLiquidity(m Market) uint64 {
 	if m.TotalBorrowAssets >= m.TotalSupplyAssets {
 		return 0
@@ -241,9 +213,6 @@ func AvailableLiquidity(m Market) uint64 {
 	return m.TotalSupplyAssets - m.TotalBorrowAssets
 }
 
-// Utilization returns borrow/supply in Wad, rounded DOWN, capped at WadScale.
-// An empty market (no supply, no borrows) has 0% utilization; a market with
-// borrows but no supply is treated as 100% (fail-safe: highest rate).
 func Utilization(m Market) uint64 {
 	if m.TotalSupplyAssets == 0 {
 		if m.TotalBorrowAssets > 0 {
@@ -261,9 +230,6 @@ func Utilization(m Market) uint64 {
 	return u
 }
 
-// BorrowRateWad returns the annual borrow rate in Wad for a utilization in
-// Wad. The curve is piecewise linear and continuous at the kink; each linear
-// term is rounded DOWN. cfg is validated first.
 func BorrowRateWad(cfg RiskConfig, utilWad uint64) (uint64, error) {
 	if err := ValidateRiskConfig(cfg); err != nil {
 		return 0, err
@@ -289,20 +255,6 @@ func BorrowRateWad(cfg RiskConfig, utilWad uint64) (uint64, error) {
 	return base + low + term, nil
 }
 
-// ---------------------------------------------------------------------------
-// Interest accrual
-// ---------------------------------------------------------------------------
-
-// accrueStep applies dt blocks (1..MaxAccrualBlocks) of simple interest at the
-// rate implied by the current utilization, and ALWAYS advances
-// LastAccrualHeight by dt.
-//
-// Rounding: rate per block rounds DOWN, interest rounds DOWN, reserve fee
-// rounds DOWN. Lenders receive (interest - fee), so
-//
-//	borrow growth == supply growth + reserve growth      (exactly)
-//
-// i.e. lenders can never be credited more than borrowers were charged.
 func accrueStep(m Market, dt uint64) (Market, error) {
 	rate, err := BorrowRateWad(m.Config, Utilization(m))
 	if err != nil {
@@ -321,7 +273,7 @@ func accrueStep(m Market, dt uint64) (Market, error) {
 	if err != nil {
 		return m, err
 	}
-	lenderInterest := interest - fee // fee <= interest because ReserveFactorBps <= BpsScale
+	lenderInterest := interest - fee 
 	newBorrow, err := SafeAdd(m.TotalBorrowAssets, interest)
 	if err != nil {
 		return m, err
@@ -345,20 +297,6 @@ func accrueStep(m Market, dt uint64) (Market, error) {
 	return m, nil
 }
 
-// AccrueInterest brings a market up to nowHeight.
-//
-//   - nowHeight < LastAccrualHeight -> ErrHeightRegression.
-//   - No borrows: only the height moves (any interval is accepted).
-//   - Interval <= MaxAccrualBlocks: one step. If that step would accrue ZERO
-//     interest on a non-zero debt, the market is returned UNCHANGED (height
-//     not advanced) so the elapsed blocks keep accumulating. Without this rule
-//     an attacker could poke the market every block and round interest to
-//     zero forever.
-//   - Longer intervals are processed in MaxAccrualBlocks chunks (compounding
-//     between chunks) up to MaxAccrualChunks chunks; beyond that
-//     ErrAccrualTooLong.
-//
-// On any error the original market is returned unchanged.
 func AccrueInterest(m Market, nowHeight uint64) (Market, error) {
 	if nowHeight < m.LastAccrualHeight {
 		return m, ErrHeightRegression
@@ -400,18 +338,6 @@ func AccrueInterest(m Market, nowHeight uint64) (Market, error) {
 	}
 	return cur, nil
 }
-
-// ---------------------------------------------------------------------------
-// Asset <-> share conversion (virtual shares)
-// ---------------------------------------------------------------------------
-//
-// shares = assets * (totalShares + VirtualShares) / (totalAssets + VirtualAssets)
-//
-// The virtual offsets make the share price start at 1 asset = VirtualShares
-// shares and make "donate assets to inflate the share price" unprofitable
-// (see SECURITY_NOTES for the quantified limits). They do NOT protect against
-// a realm that derives totals from raw balances; the realm must use internal
-// accounting only.
 
 func poolTotals(totalAssets, totalShares uint64) (uint64, uint64, error) {
 	ta, err := SafeAdd(totalAssets, VirtualAssets)
@@ -461,10 +387,6 @@ func ConvertToAssetsUp(shares, totalAssets, totalShares uint64) (uint64, error) 
 	return MulDivUp(shares, ta, ts)
 }
 
-// SharesForSupplyDeposit: shares minted for depositing `assets`. Rounds DOWN
-// (depositor never receives more than they paid for). Rejects zero assets and
-// any deposit that would mint zero shares (instead of silently taking funds),
-// and any deposit that would overflow TotalSupplyShares.
 func SharesForSupplyDeposit(m Market, assets uint64) (uint64, error) {
 	if assets == 0 {
 		return 0, ErrZeroAmount
@@ -485,8 +407,6 @@ func SharesForSupplyDeposit(m Market, assets uint64) (uint64, error) {
 	return s, nil
 }
 
-// SharesForSupplyWithdraw: shares burned to withdraw exactly `assets`. Rounds
-// UP (withdrawer never burns fewer shares than the assets are worth).
 func SharesForSupplyWithdraw(m Market, assets uint64) (uint64, error) {
 	if assets == 0 {
 		return 0, ErrZeroAmount
@@ -501,14 +421,10 @@ func SharesForSupplyWithdraw(m Market, assets uint64) (uint64, error) {
 	return s, nil
 }
 
-// AssetsForSupplyShares: assets a lender's shares can currently redeem for.
-// Rounds DOWN.
 func AssetsForSupplyShares(m Market, shares uint64) (uint64, error) {
 	return ConvertToAssetsDown(shares, m.TotalSupplyAssets, m.TotalSupplyShares)
 }
 
-// SharesForBorrow: debt shares recorded for borrowing exactly `assets`. Rounds
-// UP (borrower never records less debt than they received).
 func SharesForBorrow(m Market, assets uint64) (uint64, error) {
 	if assets == 0 {
 		return 0, ErrZeroAmount
@@ -529,10 +445,6 @@ func SharesForBorrow(m Market, assets uint64) (uint64, error) {
 	return s, nil
 }
 
-// SharesForRepay: debt shares burned when repaying `assets`. Rounds DOWN, so
-// the repayer never receives more debt relief than they paid for. A repayment
-// too small to burn a single share is rejected rather than accepted for
-// nothing.
 func SharesForRepay(m Market, assets uint64) (uint64, error) {
 	if assets == 0 {
 		return 0, ErrZeroAmount
@@ -552,23 +464,7 @@ func DebtAssets(m Market, borrowShares uint64) (uint64, error) {
 	return ConvertToAssetsUp(borrowShares, m.TotalBorrowAssets, m.TotalBorrowShares)
 }
 
-// ---------------------------------------------------------------------------
-// Oracle price validation
-// ---------------------------------------------------------------------------
 
-// ValidatePrice applies SANITY checks to a proposed price observation:
-//
-//   - zero price rejected;
-//   - Height in the future (> nowHeight) rejected;
-//   - older than MaxPriceAgeBlocks rejected (staleness);
-//   - if a previous accepted observation exists: height regression rejected,
-//     and a move larger than MaxPriceJumpBps of the previous price rejected.
-//
-// THESE CHECKS DO NOT PROVE THE PRICE IS TRUE OR THAT IT CAME FROM A TRUSTED
-// SOURCE. Anyone able to submit a price can submit a fresh, non-zero, small
-// step. With hasPrev == false there is no jump reference at all, so the first
-// price of a market is accepted on faith by this function; a market creator's
-// initial price must never be treated as authoritative.
 func ValidatePrice(cfg RiskConfig, prev PriceObservation, hasPrev bool, next PriceObservation, nowHeight uint64) error {
 	if next.Price == 0 {
 		return ErrZeroPrice
@@ -605,13 +501,6 @@ func ValidatePrice(cfg RiskConfig, prev PriceObservation, hasPrev bool, next Pri
 	return nil
 }
 
-// ---------------------------------------------------------------------------
-// Collateral valuation, health, borrowing power
-// ---------------------------------------------------------------------------
-
-// CollateralValue returns the value in ugnot of `amount` collateral base
-// units at `price`. Rounds DOWN. ErrOverflow if the value exceeds uint64
-// (far above the total GNOT supply in ugnot).
 func CollateralValue(cfg RiskConfig, amount, price uint64) (uint64, error) {
 	if price == 0 {
 		return 0, ErrZeroPrice
@@ -668,11 +557,6 @@ func borrowPowerAtThreshold(cfg RiskConfig, collateral, price uint64) (uint64, e
 	return MulDivDown(value, cfg.LiquidationThresholdBps, BpsScale)
 }
 
-// HealthFactor returns floor(borrowPowerAtThreshold * WadScale / debt) in Wad.
-// A value below WadScale is exactly equivalent to "liquidatable" (see
-// IsLiquidatable). Zero debt returns MaxHealthFactor; a quotient above uint64
-// saturates to MaxHealthFactor (safe: it only happens for hugely over-
-// collateralised positions).
 func HealthFactor(cfg RiskConfig, collateral, debt, price uint64) (uint64, error) {
 	if price == 0 {
 		return 0, ErrZeroPrice
@@ -694,9 +578,6 @@ func HealthFactor(cfg RiskConfig, collateral, debt, price uint64) (uint64, error
 	return hf, nil
 }
 
-// IsLiquidatable reports whether debt > floor(value * LiquidationThreshold).
-// A position with zero debt is never liquidatable. The caller must pass a
-// price that passed ValidatePrice and a debt that is current (after accrual).
 func IsLiquidatable(cfg RiskConfig, collateral, debt, price uint64) (bool, error) {
 	if price == 0 {
 		return false, ErrZeroPrice
@@ -711,15 +592,6 @@ func IsLiquidatable(cfg RiskConfig, collateral, debt, price uint64) (bool, error
 	return debt > power, nil
 }
 
-// ---------------------------------------------------------------------------
-// Liquidation
-// ---------------------------------------------------------------------------
-
-// MaxLiquidatableDebt returns the most debt a single liquidation may repay:
-// floor(debt * CloseFactorBps / BpsScale), with a DUST RULE: if that would
-// leave less than cfg.MinDebtAssets of debt (or round to zero), the whole debt
-// may be repaid. This is the only case where the close factor is exceeded;
-// without it dust debts could never be cleared.
 func MaxLiquidatableDebt(cfg RiskConfig, debt uint64) (uint64, error) {
 	maxRepay, err := MulDivDown(debt, CloseFactorBps, BpsScale)
 	if err != nil {
@@ -731,30 +603,6 @@ func MaxLiquidatableDebt(cfg RiskConfig, debt uint64) (uint64, error) {
 	return maxRepay, nil
 }
 
-// CalcLiquidation computes a partial liquidation.
-//
-// Inputs: the borrower's collateral and CURRENT debt (ugnot), a validated
-// price, and the repay amount the liquidator asks for.
-//
-// Rules:
-//  1. Zero request / no debt / zero price are rejected.
-//  2. The position must be liquidatable, else ErrPositionHealthy.
-//  3. repay = min(requested, MaxLiquidatableDebt).
-//  4. seize = collateral worth repay * (1 + bonus). Both conversions round
-//     DOWN, so the borrower is never charged more than the bonus formula.
-//  5. If seize would exceed the collateral, the liquidator takes ALL the
-//     collateral and repay is reduced to floor(collateralValue / (1+bonus)),
-//     so the liquidator never pays more than the collateral is worth. If that
-//     is zero, ErrInsufficientCollateral.
-//  6. If the seize amount rounds to zero collateral units the call is
-//     rejected (ErrDustLiquidation, or ErrInsufficientCollateral when the
-//     borrower has no collateral at all).
-//  7. BadDebt is set when collateral is exhausted but debt remains. This
-//     package only reports it; socialising or covering it is a later milestone.
-//
-// Bounds guaranteed on success: RepayAssets <= requestedRepay,
-// RepayAssets <= MaxLiquidatableDebt(debt) <= debt, SeizeCollateral <=
-// collateral.
 func CalcLiquidation(cfg RiskConfig, collateral, debt, price, requestedRepay uint64) (LiquidationResult, error) {
 	var res LiquidationResult
 	if requestedRepay == 0 {

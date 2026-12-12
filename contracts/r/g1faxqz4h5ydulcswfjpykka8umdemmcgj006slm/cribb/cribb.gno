@@ -1,8 +1,5 @@
 // Package cribb (realm) is the stateful layer of Cribb Finance: isolated GNOT
 // lending markets against GRC20 collateral.
-//
-// MILESTONE 02 - UNAUDITED. NOT PRODUCTION READY. NOT DEPLOYED.
-// See ARCHITECTURE.md, SECURITY_NOTES.md and BUILD_STATUS.md.
 package cribb
 
 // initialAdmin is the namespace owner. Only the namespace owner can deploy a

@@ -4,22 +4,6 @@ import (
 	pcribb "gno.land/p/g1faxqz4h5ydulcswfjpykka8umdemmcgj006slm/cribb"
 )
 
-// MILESTONE 02 - UNAUDITED. NOT PRODUCTION READY.
-//
-// Execution pattern for every state-changing operation:
-//   1. take the reentrancy lock;
-//   2. validate inputs and load state (copies);
-//   3. accrue interest and compute ALL new values on copies;
-//   4. check invariants and native/token backing;
-//   5. INCOMING external calls (TransferFrom) happen before any credit;
-//      OUTGOING external calls happen after the state is committed, and a
-//      failure restores the pre-call snapshot explicitly.
-// Entry points panic on any error so the VM also reverts attached coins.
-
-// ---------------------------------------------------------------------------
-// Market creation and administration
-// ---------------------------------------------------------------------------
-
 func (e *Engine) createMarket(env Env, path string, cfg pcribb.RiskConfig, quorum uint64) (uint64, error) {
 	if err := e.enter(); err != nil {
 		return 0, err
@@ -49,12 +33,12 @@ func (e *Engine) createMarket(env Env, path string, cfg pcribb.RiskConfig, quoru
 	}
 	id := e.nextMarketID
 	ms := MarketState{
-		ID:            id,
-		TokenPath:     path,
-		Creator:       env.Caller,
+		ID:  id,
+		TokenPath: path,
+		Creator:  env.Caller,
 		CreatedHeight: env.Height,
 		InitialConfig: cfg,
-		M:             pcribb.Market{Config: cfg, LastAccrualHeight: env.Height},
+		M: pcribb.Market{Config: cfg, LastAccrualHeight: env.Height},
 		MinQuorum:     quorum,
 	}
 	e.setMarket(ms)
@@ -118,12 +102,6 @@ func (e *Engine) token(env Env, ms MarketState) (CollateralToken, error) {
 	return tok, nil
 }
 
-// ---------------------------------------------------------------------------
-// Lender operations
-// ---------------------------------------------------------------------------
-
-// supply credits `attached` ugnot (already received by the realm) as a lender
-// deposit. Returns shares minted.
 func (e *Engine) supply(env Env, id, attached, minShares uint64) (uint64, error) {
 	if err := e.enter(); err != nil {
 		return 0, err
@@ -225,10 +203,6 @@ func (e *Engine) withdraw(env Env, id, assets, maxShares uint64) (uint64, error)
 	return shares, nil
 }
 
-// ---------------------------------------------------------------------------
-// Collateral operations
-// ---------------------------------------------------------------------------
-
 func (e *Engine) depositCollateral(env Env, id, amount uint64) error {
 	if err := e.enter(); err != nil {
 		return err
@@ -281,14 +255,6 @@ func (e *Engine) depositCollateral(env Env, id, amount uint64) error {
 	return nil
 }
 
-// withdrawCollateral returns collateral to its owner.
-//
-// A position WITH debt needs an unpaused market, a usable oracle price and a
-// health factor >= 1 after the withdrawal. A position with NO debt needs none
-// of them: taking back your own collateral cannot endanger any lender or
-// borrower, so neither an oracle outage (stopped updater, tripped breaker, lost
-// quorum, never-priced market) nor an administrator pause may lock it. Repay,
-// lender withdrawal and liquidation were already available in those states.
 func (e *Engine) withdrawCollateral(env Env, id, amount uint64) error {
 	if err := e.enter(); err != nil {
 		return err
@@ -365,10 +331,6 @@ func (e *Engine) sendCollateral(tok CollateralToken, env Env, to address, amount
 	}
 	return nil
 }
-
-// ---------------------------------------------------------------------------
-// Borrower operations
-// ---------------------------------------------------------------------------
 
 func (e *Engine) borrow(env Env, id, amount, maxDebtShares uint64) (uint64, error) {
 	if err := e.enter(); err != nil {
@@ -520,13 +482,6 @@ func (e *Engine) repay(env Env, id, attached uint64) (uint64, error) {
 	return applied, nil
 }
 
-// ---------------------------------------------------------------------------
-// Liquidation and bad debt
-// ---------------------------------------------------------------------------
-
-// liquidate lets the caller repay part of an unhealthy borrower's debt with
-// `attached` ugnot and receive collateral plus the configured bonus. Allowed
-// while paused (it protects solvency) but only with a valid oracle.
 func (e *Engine) liquidate(env Env, id uint64, borrower address, attached, minOut uint64) (uint64, uint64, error) {
 	if err := e.enter(); err != nil {
 		return 0, 0, err
@@ -626,14 +581,6 @@ func (e *Engine) liquidate(env Env, id uint64, borrower address, attached, minOu
 	return res.RepayAssets, res.SeizeCollateral, nil
 }
 
-// writeOff removes `rest` ugnot of uncollectable debt (owed by a position
-// holding `shares` borrow shares) from the market:
-//  1. reserves absorb as much as they can (borrow and reserves both shrink;
-//     cash is unchanged);
-//  2. the unabsorbed remainder u is recorded in BadDebtAssets and removed from
-//     BOTH TotalBorrowAssets and TotalSupplyAssets, i.e. lenders' claims fall
-//     by u (cash is unchanged, no phantom yield, no unbacked claim).
-// Borrow shares of the position are burned.
 func writeOff(ms *MarketState, rest, shares uint64) error {
 	if rest > ms.M.TotalBorrowAssets || shares > ms.M.TotalBorrowShares {
 		return ErrInvariant

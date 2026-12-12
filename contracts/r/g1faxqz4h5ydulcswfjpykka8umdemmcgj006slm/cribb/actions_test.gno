@@ -10,33 +10,6 @@ import (
 	pcribb "gno.land/p/g1faxqz4h5ydulcswfjpykka8umdemmcgj006slm/cribb"
 )
 
-// ACTION-LEVEL TESTS (actions.gno).
-//
-// Unlike cribb_test.gno (engine + in-memory fakes), these tests call the REAL
-// exported entry points (Supply, Repay, Liquidate, Borrow, ...) through
-// cross(cur). What is real here:
-//   - crossing-call semantics and cur.Previous() caller identity
-//   - chain/banker: the realm's ugnot balance, SendCoins payouts and refunds
-//   - unsafe.OriginSend() and the cur.Previous().IsUserCall() payment guard
-//   - runtime.ChainHeight()
-//   - the engine, oracle and accounting (the global `eng`, a fresh instance per test)
-// What is NOT real (see BUILD_STATUS.md):
-//   - the GRC20 collateral token: a fakeToken is served by a fake TokenResolver
-//     that is passed EXPLICITLY to the unexported createMarketWith /
-//     depositCollateralWith / withdrawCollateralWith / liquidateWith bodies
-//     (which hold all the real guards, Env construction and engine calls).
-//     The exported CreateMarket/DepositCollateral/WithdrawCollateral/Liquidate
-//     entry points are one-line wrappers that pass productionResolver(cur); the
-//     fail-closed tests in resolver_test.gno drive THOSE with no fake available.
-//     There is no package-level resolver or factory to swap, and the exported
-//     entry points are never run with a fake resolver (see BUILD_STATUS.md).
-//   - the chain transaction envelope. The unit-test VM cannot move coins from a
-//     user to the realm; a test simulates the credit with testing.IssueCoins on
-//     the realm address plus testing.SetOriginSend, which is what a real
-//     MsgCall with `-send` produces.
-//   - caller shapes are injected with testing.SetRealm; no real `maketx run`
-//     transaction is executed (needs a node/txtar integration test).
-
 const realmPkgPath = "gno.land/r/g1faxqz4h5ydulcswfjpykka8umdemmcgj006slm/cribb"
 
 const guardMsg = "payable functions must be called directly by a user"
@@ -56,10 +29,10 @@ func (r *actResolver) Resolve(path string) (CollateralToken, error) {
 }
 
 type actWorld struct {
-	id       uint64
-	tok      *fakeToken
-	res      TokenResolver // fake resolver, passed explicitly to the *With bodies
-	self     address
+	id  uint64
+	tok *fakeToken
+	res TokenResolver
+	self address
 	savedEng *Engine
 }
 
@@ -68,19 +41,8 @@ func (a *actWorld) restore() {
 	testing.SetOriginSend(nil)
 }
 
-// ---- crossing wrappers --------------------------------------------------
-//
-// testing.SetRealm only affects the frame that calls it, and only for a
-// crossing function's own `cur`. So each entry point gets a thin crossing
-// wrapper: it installs the caller realm `c` for ITS cur and then makes the real
-// cross-realm call. The wrappers add no logic; they just let a test choose who
-// the entry point sees as cur.Previous(). Call as w(cross(cur), caller, ...).
-
 func userR(u address) runtime.Realm { return testing.NewUserRealm(u) }
 
-// Wrappers for the four token-touching entry points take the resolver
-// explicitly and call the unexported *With body; x<Name>Prod wrappers call the
-// real exported entry point (production resolver, fails closed).
 func xCreateMarket(cur realm, c runtime.Realm, tokens TokenResolver, path string, cfg pcribb.RiskConfig, q uint64) uint64 {
 	testing.SetRealm(c)
 	return createMarketWith(cross(cur), tokens, path, cfg, q)
@@ -161,9 +123,6 @@ func realBalance(addr address) int64 {
 	return banker.NewReadonlyBanker().GetCoin(addr, "ugnot")
 }
 
-// panicText runs f and returns the panic text ("" if it did not panic).
-// Entry points are crossing functions, so their panics cross a realm boundary;
-// plain recover() does not see those, the revive() builtin does.
 func panicText(f func()) string {
 	r := revive(f)
 	if r == nil {
@@ -192,15 +151,10 @@ func wantPanic(t *testing.T, label string, f func(), contains string) {
 	}
 }
 
-// newActWorld installs a fresh engine and the fake collateral token resolver,
-// then, through the REAL entry points, creates market 1 (token A), registers
-// three reporters and submits an accepted price p0 (quorum 2).
-// It is a crossing helper: call as newActWorld(cross(cur), t).
-// The fake resolver is NOT installed anywhere global; it is a.res.
 func newActWorld(cur realm, t *testing.T) *actWorld {
 	a := &actWorld{
-		tok:      newFakeToken(6),
-		self:     chain.PackageAddress(realmPkgPath),
+		tok: newFakeToken(6),
+		self: chain.PackageAddress(realmPkgPath),
 		savedEng: eng,
 	}
 	a.tok.self = a.self
@@ -267,10 +221,10 @@ func (a *actWorld) check(t *testing.T) {
 // snapshot of everything a rejected payable call must leave untouched.
 type actSnap struct {
 	totalCash uint64
-	realBal   int64
-	ms        MarketState
-	lender    pcribb.Position
-	borrower  pcribb.Position
+	realBal int64
+	ms MarketState
+	lender pcribb.Position
+	borrower pcribb.Position
 }
 
 func (a *actWorld) snap() actSnap {
@@ -284,9 +238,6 @@ func (a *actWorld) snap() actSnap {
 	}
 }
 
-// actOpenLoan: lender supplies 1e9 and borrower deposits 1e8 collateral and
-// borrows 1.4e8, all through the real entry points.
-// Call as actOpenLoan(cross(cur), a, t).
 func actOpenLoan(cur realm, a *actWorld, t *testing.T) {
 	lender, borrower := actAddr("lender"), actAddr("borrower")
 	a.attach(1_000_000_000)
@@ -301,10 +252,6 @@ func actOpenLoan(cur realm, a *actWorld, t *testing.T) {
 	xBorrow(cross(cur), userR(borrower), a.id, 140_000_000, maxU64)
 	a.check(t)
 }
-
-// ---------------------------------------------------------------------------
-// Legitimate user payments through the real entry points
-// ---------------------------------------------------------------------------
 
 func TestActionSupplyByUser(cur realm, t *testing.T) {
 	a := newActWorld(cross(cur), t)
@@ -365,11 +312,6 @@ func TestActionLiquidateByUser(cur realm, t *testing.T) {
 	a.check(t)
 }
 
-// ---------------------------------------------------------------------------
-// Rejected non-user callers: payable functions
-// ---------------------------------------------------------------------------
-
-// nonUserShapes are the caller realms the payment guard must refuse.
 func nonUserShapes(attacker address) []runtime.Realm {
 	return []runtime.Realm{
 		// An uploaded code realm acting as an intermediary / wrapper.
@@ -429,9 +371,6 @@ func TestActionPayableRejectsNonUserCallers(cur realm, t *testing.T) {
 	}
 }
 
-// Even when the intermediary really forwards coins into the realm (credited),
-// a non-user caller is still rejected: the guard is about who may use the
-// envelope, not about whether the balance happens to be there.
 func TestActionPayableRejectsNonUserEvenIfCoinsArrived(cur realm, t *testing.T) {
 	a := newActWorld(cross(cur), t)
 	defer a.restore()
@@ -476,10 +415,6 @@ func TestActionNonPayableRejectsCoinsButAllowsRealmCallers(cur realm, t *testing
 	a.check(t)
 }
 
-// ---------------------------------------------------------------------------
-// Attachment validation through the real OriginSend path (user caller)
-// ---------------------------------------------------------------------------
-
 func TestActionPayableAttachmentValidation(cur realm, t *testing.T) {
 	a := newActWorld(cross(cur), t)
 	defer a.restore()
@@ -501,8 +436,6 @@ func TestActionPayableAttachmentValidation(cur realm, t *testing.T) {
 	a.check(t)
 }
 
-// A user call whose envelope was NOT actually credited to the realm must fail
-// closed through the engine's native-backing check (defence in depth).
 func TestActionUncreditedUserEnvelopeFailsClosed(cur realm, t *testing.T) {
 	a := newActWorld(cross(cur), t)
 	defer a.restore()

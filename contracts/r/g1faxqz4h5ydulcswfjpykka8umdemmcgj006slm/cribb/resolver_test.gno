@@ -4,12 +4,6 @@ import (
 	"testing"
 )
 
-// Stage A tests: per-call TokenResolver plumbing. None of these prove real
-// GRC20/Onyx compatibility or on-chain transaction rollback; they prove that
-// the engine only ever resolves tokens through the Env of the current call and
-// that every missing/unverified resolver fails closed.
-
-// A zero-value Env (no resolver) must never resolve a token.
 func TestMissingResolverFailsClosedOnCreateMarket(t *testing.T) {
 	w := newWorld()
 	env := w.env(tCreator)
@@ -26,9 +20,6 @@ func TestMissingResolverFailsClosedOnCreateMarket(t *testing.T) {
 	wantTrue(t, "no audit entry", w.e.audit.Size() == audit)
 }
 
-// A market created with a working resolver must still fail closed on every
-// token-touching operation when a later call carries no resolver, and no
-// token balance may move.
 func TestMissingResolverFailsClosedOnTokenOperations(t *testing.T) {
 	w := newWorld()
 	id := w.openMarket(pathA, tCfg())
@@ -95,11 +86,6 @@ func TestEnvResolverIsConsultedPerCall(t *testing.T) {
 	wantTrue(t, "second call, fake resolver", err == nil)
 }
 
-// productionResolver is what EVERY exported entry point uses. STAGE B: it is the
-// GRC20 registry adapter. It must still fail closed on anything that is not a
-// registered token (supersedes the Stage A assertion that it was the
-// unverified resolver; the nil-Env.Tokens fail-closed path is covered by the
-// tests above and is unchanged).
 func TestProductionResolverFailsClosed(cur realm, t *testing.T) {
 	r := productionResolver(cur)
 	_, isAdapter := r.(grc20Resolver)
@@ -116,9 +102,6 @@ func TestProductionResolverFailsClosed(cur realm, t *testing.T) {
 	wantTrue(t, "unregistered key returns no token", tok == nil)
 }
 
-// Through the REAL CreateMarket entry point (production resolver, no fake can
-// be supplied), market creation aborts with the fail-closed error and nothing
-// is created.
 func TestActionCreateMarketFailsClosedWithProductionResolver(cur realm, t *testing.T) {
 	savedEng := eng
 	defer func() {
@@ -137,11 +120,6 @@ func TestActionCreateMarketFailsClosedWithProductionResolver(cur realm, t *testi
 	wantTrue(t, "no audit entry", eng.audit.Size() == 0)
 }
 
-// The other three token-touching exported entry points must also fail closed.
-// The market is created through the fake-resolver body (the production entry
-// point cannot create one), then DepositCollateral, WithdrawCollateral and
-// Liquidate are called through the REAL exported entry points: all must abort
-// with the fail-closed error and move no token and change no state.
 func TestActionTokenEntryPointsFailClosedWithProductionResolver(cur realm, t *testing.T) {
 	a := newActWorld(cross(cur), t)
 	defer a.restore()

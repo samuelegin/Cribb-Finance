@@ -22,9 +22,9 @@ Cribb gives every new token, DAO, and DeFi application in the Gno.land ecosystem
 
 ## The Problem
 
-New token projects need liquidity and utility. But launching a token does not automatically give holders access to credit.
+Projects and tokens need liquidity and utility, but launching a token does not automatically give holders access to credit.
 
-In an emerging ecosystem like Gno.land, projects may have to wait for lending infrastructure, rely on centralized decisions, or encourage holders to sell their tokens when they need liquidity.
+In an emerging ecosystem like Gno.land, projects may have to wait for lending infrastructure, rely on centralized decisions, and holders sell their tokens when they need liquidity.
 
 Existing lending designs can also expose unrelated markets to shared liquidity and accounting risks.
 
@@ -159,8 +159,6 @@ Cribb has progressed beyond a frontend mockup. Its contracts have been deployed 
 | Vite production build | Passed |
 | Controlled oracle tests | 8 passed |
 | GnoSwap updater tests | 65 passed |
-
-The frontend, controlled oracle and updater results were re-run on December 11, 2026. The Gno, mutation and static results were recorded on a local Windows run (Gno v1.8.0).
 
 **Manifest status:** `verify_manifest.py` and `verify_source_unchanged.py` currently report a mismatch against the frozen Stage B manifest. This is expected: `engine.gno` (the debt-free `withdrawCollateral` fix), `cribb_test.gno` and `fundsafety_test.gno` changed after the manifest was written (see `contracts/CHANGELOG.md`). The manifests have not been regenerated, so they do not attest to the deployed source.
 

@@ -4,26 +4,6 @@ import (
 	"testing"
 )
 
-// FUND-SAFETY REGRESSION TESTS (Phase 1 audit). UNAUDITED.
-//
-// Scope and honesty note. These tests exercise the accounting ENGINE with
-// in-memory fakes. They prove what the engine does when a token or native call
-// FAILS AND RETURNS AN ERROR. They do NOT prove transaction rollback on a real
-// node: on chain an entry point panics on any error and the chain discards the
-// whole transaction (tm2 baseapp.runTx writes state only when the result is OK;
-// revive() is test-only and does not roll back). That chain-level behaviour is
-// established from the Gno v1.8.0 source, not by these tests.
-
-// ---------------------------------------------------------------------------
-// 1. A position with NO debt must always be able to take its collateral back.
-//
-// Lesson from other lending protocols: never make an exit that does not need a
-// price depend on the price feed or on an administrator switch. Before this
-// fix, WithdrawCollateral demanded an unpaused market and a usable oracle even
-// for a debt-free position, so an oracle outage (a stopped updater, a tripped
-// breaker, lost quorum) or a pause locked depositors' collateral.
-// ---------------------------------------------------------------------------
-
 const (
 	modeStale = iota
 	modeTripped
@@ -113,14 +93,6 @@ func TestDebtFreeExitInMarketThatNeverHadAPrice(t *testing.T) {
 	checkAll(t, w)
 }
 
-// ---------------------------------------------------------------------------
-// 2. Failed token transfers on paths the older tests do not reach.
-// ---------------------------------------------------------------------------
-
-// A liquidation that exhausts the collateral writes bad debt off IN MEMORY
-// before the collateral transfer runs. If that transfer then fails, no part of
-// the write-off, the burned shares or the cash movement may survive, and the
-// same liquidation must later succeed with exactly the same numbers.
 func TestFailedCollateralTransferDuringBadDebtLiquidationLeavesNoResidue(t *testing.T) {
 	w, id := fullSetup()
 	tok := w.toks[pathA]
@@ -158,9 +130,6 @@ func TestFailedCollateralTransferDuringBadDebtLiquidationLeavesNoResidue(t *test
 	checkAll(t, w)
 }
 
-// A deposit whose token misreports the received amount (fee-on-transfer) or
-// refuses the transfer must credit nothing, and must not leave the engine lock
-// held (a stuck lock would freeze the whole realm).
 func TestFailedCollateralDepositCreditsNothingAndReleasesTheLock(t *testing.T) {
 	w, id := fullSetup()
 	tok := w.toks[pathA]

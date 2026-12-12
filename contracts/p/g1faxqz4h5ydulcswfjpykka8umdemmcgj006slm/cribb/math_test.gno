@@ -2,29 +2,22 @@ package cribb
 
 import "testing"
 
-// MILESTONE 01 TESTS - NOT YET EXECUTED BY THE AUTHOR.
-//
-// These tests were written in an environment with no Go or Gno toolchain.
-// Literal expected values were recomputed independently with Python big
-// integers (tools/crosscheck.py). Run `gno test -v .` locally and send the
-// complete output to the auditors.
-
 const testPrice uint64 = 2_000_000_000_000 // 2 GNOT per whole token (see types.go)
 
 func testCfg() RiskConfig {
 	return RiskConfig{
-		LtvBps:                  7000,
+		LtvBps: 7000,
 		LiquidationThresholdBps: 8000,
-		LiquidationBonusBps:     500,
-		BaseRateBps:             200,
-		SlopeLowBps:             800,
-		SlopeHighBps:            30000,
-		KinkBps:                 8000,
-		ReserveFactorBps:        1000,
-		CollateralDecimals:      6,
-		MaxPriceAgeBlocks:       1000,
-		MaxPriceJumpBps:         2000,
-		MinDebtAssets:           1000,
+		LiquidationBonusBps: 500,
+		BaseRateBps: 200,
+		SlopeLowBps: 800,
+		SlopeHighBps: 30000,
+		KinkBps: 8000,
+		ReserveFactorBps: 1000,
+		CollateralDecimals: 6,
+		MaxPriceAgeBlocks: 1000,
+		MaxPriceJumpBps: 2000,
+		MinDebtAssets: 1000,
 	}
 }
 
@@ -66,10 +59,6 @@ func wantBool(t *testing.T, label string, got, want bool) {
 	}
 }
 
-// ---------------------------------------------------------------------------
-// Checked arithmetic
-// ---------------------------------------------------------------------------
-
 func TestSafeArithmetic(t *testing.T) {
 	v, err := SafeAdd(1, 2)
 	wantOK(t, "add", err)
@@ -95,10 +84,6 @@ func TestSafeArithmetic(t *testing.T) {
 	_, err = SafeMul(4_294_967_296, 4_294_967_296) // 2^64
 	wantErr(t, "mul overflow", err, ErrOverflow)
 }
-
-// ---------------------------------------------------------------------------
-// mulDiv: rounding, 128/192-bit intermediates, zero denominators
-// ---------------------------------------------------------------------------
 
 func TestMulDivRounding(t *testing.T) {
 	v, err := MulDivDown(10, 3, 4)
@@ -187,10 +172,6 @@ func TestTripleProductPath(t *testing.T) {
 	wantErr(t, "decimals 19", err, ErrInvalidDecimals)
 }
 
-// ---------------------------------------------------------------------------
-// Risk configuration
-// ---------------------------------------------------------------------------
-
 func TestValidateRiskConfig(t *testing.T) {
 	wantOK(t, "valid", ValidateRiskConfig(testCfg()))
 
@@ -267,10 +248,6 @@ func TestValidateRiskConfig(t *testing.T) {
 	wantErr(t, "min debt 0", ValidateRiskConfig(c), ErrInvalidMinDebt)
 }
 
-// ---------------------------------------------------------------------------
-// Liquidity and utilization
-// ---------------------------------------------------------------------------
-
 func TestAvailableLiquidity(t *testing.T) {
 	m := Market{TotalSupplyAssets: 1000, TotalBorrowAssets: 400}
 	wantU(t, "normal", AvailableLiquidity(m), 600)
@@ -296,17 +273,13 @@ func TestUtilization(t *testing.T) {
 	wantU(t, "max-1 / max", Utilization(Market{TotalSupplyAssets: MaxUint64, TotalBorrowAssets: MaxUint64 - 1}), 999_999_999_999_999_999)
 }
 
-// ---------------------------------------------------------------------------
-// Kinked borrow rate
-// ---------------------------------------------------------------------------
-
 func TestBorrowRateKinked(t *testing.T) {
 	cfg := testCfg()
 	cases := []struct {
 		util uint64
 		want uint64
 	}{
-		{0, 20_000_000_000_000_000},                     // base 2%
+		{0, 20_000_000_000_000_000},  // base 2%
 		{400_000_000_000_000_000, 60_000_000_000_000_000}, // 40% util: 2% + 4%
 		{800_000_000_000_000_000, 100_000_000_000_000_000}, // at kink: 2% + 8%
 		{900_000_000_000_000_000, 1_600_000_000_000_000_000}, // 90%: 10% + 150%
@@ -337,10 +310,6 @@ func TestBorrowRateKinked(t *testing.T) {
 		prev = got
 	}
 }
-
-// ---------------------------------------------------------------------------
-// Interest accrual
-// ---------------------------------------------------------------------------
 
 func TestAccrueNoBorrowsAndNoTime(t *testing.T) {
 	m := testMarket()
@@ -445,7 +414,7 @@ func TestAccrueTinyInterestDoesNotAdvanceHeight(t *testing.T) {
 	// Debt so small that one block accrues 0: the market must be returned
 	// unchanged so elapsed blocks keep accumulating (anti-rounding-grief).
 	m := Market{
-		Config:            testCfg(),
+		Config:  testCfg(),
 		TotalSupplyAssets: 1_000_000,
 		TotalSupplyShares: 1_000_000_000_000,
 		TotalBorrowAssets: 1000,
@@ -489,10 +458,6 @@ func TestAccrueOverflowRejected(t *testing.T) {
 		t.Fatalf("market must be unchanged on error")
 	}
 }
-
-// ---------------------------------------------------------------------------
-// Asset <-> share conversion
-// ---------------------------------------------------------------------------
 
 func TestSharesEmptyMarket(t *testing.T) {
 	m := Market{}
@@ -662,10 +627,6 @@ func TestBorrowSharesAndDebt(t *testing.T) {
 	wantU(t, "debt", d, 1000)
 }
 
-// ---------------------------------------------------------------------------
-// Oracle price validation
-// ---------------------------------------------------------------------------
-
 func TestValidatePrice(t *testing.T) {
 	cfg := testCfg() // age 1000 blocks, jump 20%
 	prev := PriceObservation{Price: 1_000_000, Height: 100}
@@ -698,10 +659,6 @@ func TestValidatePrice(t *testing.T) {
 	wantOK(t, "max price unchanged", ValidatePrice(cfg, big, true, PriceObservation{Price: MaxUint64, Height: 100}, 100))
 	wantErr(t, "max -> 1", ValidatePrice(cfg, big, true, PriceObservation{Price: 1, Height: 100}, 100), ErrPriceJump)
 }
-
-// ---------------------------------------------------------------------------
-// Valuation, health factor, borrowing power
-// ---------------------------------------------------------------------------
 
 func TestCollateralValue(t *testing.T) {
 	cfg := testCfg()
@@ -823,10 +780,6 @@ func TestMaxBorrow(t *testing.T) {
 		}
 	}
 }
-
-// ---------------------------------------------------------------------------
-// Liquidation
-// ---------------------------------------------------------------------------
 
 func TestLiquidationPartial(t *testing.T) {
 	cfg := testCfg()

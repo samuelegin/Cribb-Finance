@@ -23,6 +23,9 @@ test('config: PRICES_JSON overrides file; mainnet refused', () => {
   assert.equal(c.markets[0].marketId, 3)
   assert.throws(() => loadConfig({ ...ENV, CHAIN_ID: 'gnoland1' }, () => file), /Testnet only/)
 })
+test('config: the admin-controlled demo oracle refuses the real mainnet chain id gnoland-1 (dual-network support does not extend to it)', () => {
+  assert.throws(() => loadConfig({ ...ENV, CHAIN_ID: 'gnoland-1', DRY_RUN: 'false', REPORTER_MNEMONIC: 'm' }, () => file), /Testnet only/)
+})
 const m = { target: 2_000_000_000_000n, mode: 'fixed', wobbleBps: 0 }
 test('first price (no on-chain price) is published as-is', () => {
   assert.equal(planPrice({ market: m, onchain: { hasPrice: false, tripped: false, price: 0n, maxPriceJumpBps: 2000 } }).price, m.target)

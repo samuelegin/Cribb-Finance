@@ -3,6 +3,7 @@ import { evaluate } from './evaluate.js'
 import { getJson } from './chain.js'
 import { verifyAggregate } from './verify.js'
 import { evaluateTwap } from './twap.js'
+import { assertMayBroadcast } from './authorize.js'
 
 export const REFERENCE_DISCLOSURE = 'Mainnet reference price — not Onyx-native market pricing.'
 
@@ -39,6 +40,7 @@ export async function run({ cfg, chain, signer, http, log, now = Date.now, apiUr
         continue
       }
       let tx = null, txError = null
+      assertMayBroadcast(cfg) // last gate before a transaction: throws on mainnet without explicit authorization
       sum.submitted++
       try { tx = await signer.submitPrice(asset.marketId, d.price) } catch (e) { txError = String(e?.message).slice(0, 200) }
       // Whatever the client said, chain state is the truth (a timed-out broadcast may still have landed).

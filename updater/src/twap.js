@@ -9,6 +9,8 @@ import { Reject } from './gnoswap.js'
 import { MAX_U64 } from './price.js'
 
 export const WUGNOT_KEY = 'gno.land/r/gnoland/wugnot.wugnot'
+// The GnoSwap pool realm the chain client reads observations from. Shared so config can require a human to verify exactly this path per network.
+export const POOL_REALM = 'gno.land/r/gnoswap/pool'
 export const MIN_TICK = -887272
 export const MAX_TICK = 887272
 const MAX_CARDINALITY = 65535

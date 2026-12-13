@@ -1,0 +1,40 @@
+{
+  "_readme": "Gno Mainnet (gnoland-1) assets. NOTHING IS ENABLED and nothing here was copied from Onyx: token keys, market ids, decimals and verification records are facts about a specific network and must be established by a human on gnoland-1 itself. The mainnet realm was still awaiting package approval when this file was written, so no market is known to exist. Prices come from the on-chain TWAP only (source onchain-twap); the GnoSwap API is not accepted on gnoland-1. See updater/README.md, 'Gno Mainnet'. Keys that start with an underscore are never read.",
+  "network": "gnoland-1",
+  "realm": null,
+  "assets": [
+    {
+      "enabled": false,
+      "_status": "DISABLED. To enable on gnoland-1 a human must first verify, on gnoland-1: (1) the Cribb realm is live, (2) a market exists for this collateral and its id, (3) the collateral's registry key and decimals as the market reports them, (4) the GnoSwap pool path, the pool realm path and enough pool liquidity/history, (5) the reporter address is registered for the market and the market quorum, (6) every threshold below and its written rationale.",
+      "network": "gnoland-1",
+      "source": "onchain-twap",
+      "tokenKey": null,
+      "marketId": null,
+      "decimals": null,
+      "minChangeBps": null,
+      "minPrice": null,
+      "maxPrice": null,
+      "mainnetVerification": {
+        "chainId": null,
+        "realm": null,
+        "poolRealm": null,
+        "reporter": null,
+        "tokenKey": null,
+        "decimals": null,
+        "marketId": null,
+        "marketCollateralMatches": null,
+        "intendedAsset": null,
+        "checkedBy": null,
+        "checkedAt": null
+      },
+      "pool": {
+        "path": null,
+        "lookbackSec": null,
+        "maxNewestAgeSec": null,
+        "minPoolLiquidity": null,
+        "maxSpotDivergenceTicks": null,
+        "policy": { "meaning": null, "evidence": null, "verifiedBy": null, "verifiedAt": null }
+      }
+    }
+  ]
+}

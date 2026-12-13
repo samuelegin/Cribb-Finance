@@ -28,6 +28,7 @@ try {
     signer = await makeSigner(cfg)
     if (signer.address !== cfg.reporter) throw new Error('REPORTER_MNEMONIC does not match REPORTER_ADDRESS')
   }
+  log({ status: 'INFO', chainId: cfg.chainId, realm: cfg.realm, reporter: cfg.reporter, signing: cfg.dryRun ? 'disabled (DRY_RUN)' : cfg.mainnet ? 'mainnet (explicitly authorized)' : 'enabled' })
   const summary = await run({ cfg, signer, log, chain: makeChain(cfg) })
   log({ status: 'SUMMARY', dryRun: cfg.dryRun, referencePrice: cfg.assets.some(a => a.source !== 'onchain-twap') ? REFERENCE_DISCLOSURE : undefined, ...summary })
   if (summary.errors) await alert(cfg.webhook, { text: `Cribb oracle: ${summary.errors} unhealthy`, unhealthy })

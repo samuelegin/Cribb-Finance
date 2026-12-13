@@ -177,7 +177,7 @@ test('enabling an asset requires liquidity attestation, onyx verification and di
   assert.throws(() => loadQ({ minLiquidity: '1', liquidityPolicy: pol }), /quote: set sourcePath/)
   // env requirements still apply with an enabled asset
   for (const k of ['RPC_URL', 'REALM', 'REPORTER_ADDRESS', 'CHAIN_ID']) assert.throws(() => loadQ({ sourcePath: 'q', minLiquidity: '1', liquidityPolicy: pol }, { ...env, [k]: '' }), new RegExp(k))
-  assert.throws(() => loadQ({ sourcePath: 'q', minLiquidity: '1', liquidityPolicy: pol }, { ...env, CHAIN_ID: 'mainnet' }), /Testnet only/)
+  assert.throws(() => loadQ({ sourcePath: 'q', minLiquidity: '1', liquidityPolicy: pol }, { ...env, CHAIN_ID: 'mainnet' }), /Unsupported CHAIN_ID/)
   assert.throws(() => loadQ({ sourcePath: 'q', minLiquidity: '1', liquidityPolicy: pol }, { ...env, DRY_RUN: 'false' }), /REPORTER_MNEMONIC/)
   assert.throws(() => loadConfig(env, () => JSON.stringify({ quote: { sourcePath: 'q', minLiquidity: '1', liquidityPolicy: pol }, assets: [good, { ...good }] })), /Duplicate marketId/)
   assert.throws(() => load({ ...good, minPrice: null }), /set marketId, decimals/)

@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useState } from 'react'
-import { REALM, CHAIN_ID, REALM_ADDR, EXPLORER, configProblems } from './lib/config.js'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { NETWORKS, NETWORK_LIST, txUrl } from './lib/networks.js'
+import { getActiveNetwork, setActiveNetwork, subscribeNetwork } from './lib/activeNetwork.js'
 import { MenuButton } from './site.jsx'
-import { WalletError, getAccount, connect as adenaConnect, validateNetwork, switchToConfiguredNetwork, onWalletChange, hasAdena } from './lib/adena.js'
+import { WalletError, getAccount, connect as adenaConnect, validateNetwork, switchWalletTo, watchWallet, hasAdena } from './lib/adena.js'
 import { GAPS, MAX_U64, validTokenKey } from './lib/abi.js'
-import { Unavailable, realmStatus, fetchMarkets, fetchPosition, fetchRealmAddress, previewShares, nativeBalance, writeTx, approveCollateral, capabilities } from './lib/cribb.js'
+import { Unavailable, realmStatus, fetchMarkets, fetchPosition, verifiedRealmAddress, previewShares, nativeBalance, writeTx, approveCollateral, capabilities } from './lib/cribb.js'
 import { parseUnits, formatUnits } from './lib/units.js'
 import { rateAt } from './lib/curve.js'
 import RateCurve from './RateCurve.jsx'
@@ -97,7 +98,7 @@ function Terms({ onOk }) {
       <div role="dialog" aria-modal="true" aria-labelledby="terms-title" className="max-h-[85svh] w-full max-w-md overflow-y-auto overscroll-contain rounded-t-3xl bg-white px-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] pt-5 sm:rounded-3xl sm:p-6">
         <div className="mx-auto mb-4 h-1 w-10 rounded-full bg-obsidian/15 sm:hidden" />
         <h2 id="terms-title" className="display text-2xl sm:text-3xl">Before you continue</h2>
-        <p className="mt-3 text-[13px] leading-relaxed text-slate">Cribb is a non-custodial interface to experimental smart contracts on Gno.land’s Onyx testnet. It does not hold your assets or give financial advice. Contracts can fail, oracles can misreport, and you can lose everything you supply or deposit.</p>
+        <p className="mt-3 text-[13px] leading-relaxed text-slate">Cribb is a non-custodial interface to experimental, unaudited smart contracts on Gno.land (Gno Mainnet and the Onyx testnet). On Gno Mainnet they use real GNOT. It does not hold your assets or give financial advice. Contracts can fail, oracles can misreport, and you can lose everything you supply or deposit.</p>
         <p className="mt-2 text-[13px] leading-relaxed text-slate">Check every wallet approval before you sign. On-chain transactions cannot be reversed.</p>
         <label className="mt-4 flex cursor-pointer gap-3 rounded-xl bg-paper p-3 text-[13px] leading-snug">
           <input type="checkbox" checked={ok} onChange={e => setOk(e.target.checked)} className="mt-0.5 h-4 w-4 shrink-0 accent-[#11151C]" />
@@ -111,7 +112,7 @@ function Terms({ onOk }) {
 
 function TxStatus({ tx }) {
   if (!tx) return null
-  const link = h => EXPLORER ? <a href={`${EXPLORER.replace(/\/$/, '')}/tx/${encodeURIComponent(h)}`} target="_blank" rel="noreferrer" className="underline">view</a> : null
+  const link = h => { const u = txUrl(NETWORKS[tx.network] || getActiveNetwork(), encodeURIComponent(h)); return u ? <a href={u} target="_blank" rel="noreferrer" className="underline">view</a> : null }
   const label = tx.label ? `${tx.label}: ` : ''
   if (tx.phase === 'signing') return <p role="status" className="mt-3 text-sm text-slate">{label}Confirm in Adena…</p>
   if (tx.phase === 'pending') return <p role="status" className="mt-3 text-sm text-slate">{label}Pending — waiting for on-chain confirmation. <span className="font-mono">{tx.hash?.slice(0, 10)}…</span> {link(tx.hash)}</p>
@@ -137,7 +138,7 @@ const OFF_KEY = 'cribb-wallet-off'
 const short = a => `${a.slice(0, 6)}…${a.slice(-4)}`
 
 // WalletConnect-style account menu: address (copy), balance (refresh), network status + switch, disconnect.
-function WalletMenu({ wallet, net, switchNet, refresh, disconnect }) {
+function WalletMenu({ wallet, net, network, switchNet, refresh, disconnect }) {
   const [open, setOpen] = useState(false), [copied, setCopied] = useState(false), [busy, setBusy] = useState('')
   useEffect(() => {
     if (!open) return
@@ -176,11 +177,11 @@ function WalletMenu({ wallet, net, switchNet, refresh, disconnect }) {
           <div className="mx-3 border-t border-obsidian/10 py-3">
             <div className="flex items-center justify-between gap-3 text-sm">
               <div><div className="text-xs text-slate">Network</div>
-                <div className="mt-0.5 font-mono text-[13px]">{wallet.chainId || 'unknown'}</div></div>
-              <span className={`rounded-full px-2.5 py-1 text-xs ${ok ? 'bg-lime/30' : 'bg-amber-100 text-amber-900'}`}>{ok ? 'Connected' : 'Wrong network'}</span>
+                <div className="mt-0.5 font-mono text-[13px]">{wallet.chainId || 'unknown'}{net?.walletNetwork ? ` · ${net.walletNetwork.name}` : ' · unsupported'}</div></div>
+              <span className={`rounded-full px-2.5 py-1 text-xs ${ok ? 'bg-lime/30' : 'bg-amber-100 text-amber-900'}`}>{ok ? 'Matches app' : net?.reason === 'unsupported' ? 'Unsupported' : 'Mismatch'}</span>
             </div>
             <button onClick={doSwitch} disabled={ok || !!busy} className="mt-3 w-full rounded-full bg-lime px-4 py-2.5 text-sm font-semibold text-obsidian transition hover:brightness-95 active:scale-[.98] disabled:cursor-not-allowed disabled:bg-paper disabled:text-slate disabled:active:scale-100">
-              {busy === 'switch' ? 'Switching…' : ok ? `On ${CHAIN_ID || 'configured network'}` : `Switch to ${CHAIN_ID}`}</button>
+              {busy === 'switch' ? 'Switching…' : ok ? `On ${network.name}` : `Switch Adena to ${network.short}`}</button>
           </div>
           <button onClick={() => { setOpen(false); disconnect() }} className={`${row} mt-1 border-t border-obsidian/10 font-medium text-red-700 hover:bg-red-50`}>Disconnect</button>
         </div>
@@ -188,7 +189,18 @@ function WalletMenu({ wallet, net, switchNet, refresh, disconnect }) {
     </div>)
 }
 
-function Header({ view, wallet, net, connect, switchNet, refresh, disconnect, err }) {
+function NetworkSwitch({ network, choose, className = '' }) {
+  return (
+    <div role="group" aria-label="Network" className={`inline-flex rounded-full border border-obsidian/15 p-0.5 font-mono text-[11px] ${className}`}>
+      {NETWORK_LIST.map(n => (
+        <button key={n.id} type="button" aria-pressed={network.id === n.id} onClick={() => choose(n.id)} title={`${n.name} · ${n.chainId}`}
+          className={`whitespace-nowrap rounded-full px-2.5 py-1 transition ${network.id === n.id ? (n.isTestnet ? 'bg-paper text-obsidian ring-1 ring-obsidian/30' : 'bg-obsidian text-lime') : 'text-slate hover:text-obsidian'}`}>
+          {n.short}{network.id === n.id ? ` · ${n.chainId}` : ''}
+        </button>))}
+    </div>)
+}
+
+function Header({ view, wallet, net, network, choose, connect, switchNet, refresh, disconnect, err }) {
   const tabs = [['markets', 'Markets'], ['create', 'Create a Cribb']]
   const bad = wallet && net && !net.ok
   return (
@@ -197,20 +209,22 @@ function Header({ view, wallet, net, connect, switchNet, refresh, disconnect, er
         <a href="#/" className="display text-xl md:text-2xl">Cribb</a>
         <nav className="ml-2 hidden gap-1 md:flex">{[...tabs.map(([k, l]) => [`#/app/${k}`, l, view === k || (k === 'markets' && view === 'vault')]), ['#/docs', 'Docs', false]].map(([h, l, on]) => (
           <a key={h} href={h} className={`rounded-full px-3 py-1.5 text-[13px] font-medium transition ${on ? 'bg-obsidian text-white' : 'text-slate hover:bg-paper hover:text-obsidian'}`}>{l}</a>))}</nav>
-        <span className="hidden whitespace-nowrap rounded-full border border-obsidian/15 px-3 py-1 font-mono text-[11px] text-slate lg:inline">{CHAIN_ID || 'network not configured'} testnet</span>
+        <NetworkSwitch network={network} choose={choose} className="hidden sm:inline-flex" />
         <div className="ml-auto flex min-w-0 items-center gap-1 text-right">
-          {wallet ? <WalletMenu wallet={wallet} net={net} switchNet={switchNet} refresh={refresh} disconnect={disconnect} />
+          {wallet ? <WalletMenu wallet={wallet} net={net} network={network} switchNet={switchNet} refresh={refresh} disconnect={disconnect} />
             : <Btn onClick={connect} className="!px-4 !py-2 !text-[13px]">Connect Adena</Btn>}
           <MenuButton top="top-[calc(3.5rem+env(safe-area-inset-top))]" active={view === 'create' ? 'create' : 'markets'} />
         </div>
       </div>
-      {(err || bad) && <div role="alert" className="bg-amber-50 px-4 py-2 text-center text-xs text-amber-900 sm:text-sm">{bad ? net.message : err}{bad && net.reason === 'wallet' && <button onClick={switchNet} className="ml-3 underline">Switch network</button>}</div>}
+      <div className="flex justify-center border-t border-obsidian/10 py-1.5 sm:hidden"><NetworkSwitch network={network} choose={choose} /></div>
+      {!network.isTestnet && <div className="bg-obsidian px-4 py-1.5 text-center text-xs text-lime">{network.name} · transactions use real GNOT · Cribb is unaudited</div>}
+      {(err || bad) && <div role="alert" className="bg-amber-50 px-4 py-2 text-center text-xs text-amber-900 sm:text-sm">{bad ? net.message : err}{bad && (net.reason === 'wallet' || net.reason === 'unsupported') && <button onClick={switchNet} className="ml-3 underline">Switch Adena to {network.short}</button>}</div>}
     </header>)
 }
 
 const Oracle = ({ m }) => <span className={`shrink-0 whitespace-nowrap rounded-full px-2.5 py-1 font-sans text-xs ${m.tripped ? 'bg-red-100 text-red-800' : m.paused || m.oracleUsable !== true ? 'bg-amber-100 text-amber-900' : 'bg-lime/30'}`}>{oracleLabel(m)}</span>
 
-function Markets({ markets, state, initialQ = '' }) {
+function Markets({ markets, state, network, initialQ = '' }) {
   const [q, setQ] = useState(initialQ)
   const prices = useUsdPrices(), gUsd = gnotUsd(prices)
   // Display-only per-market figures: collateral reference price, available GNOT in USD, collateral locked (+USD).
@@ -231,8 +245,8 @@ function Markets({ markets, state, initialQ = '' }) {
         <div className="sm:col-span-2 md:col-span-1"><Stat label="Cribbs" value={ok ? markets.length : '—'} /></div>
       </div>
       {none ? (
-        <Card className="py-12 text-center"><div className="display text-2xl sm:text-3xl">{state.status === 'loading' ? 'Loading markets…' : ok ? 'No markets on-chain yet' : 'Markets unavailable'}</div>
-          <p className="mx-auto mt-2 max-w-md break-words text-sm text-slate sm:text-base">{state.status === 'loading' ? 'Reading the Onyx realm.' : ok ? 'Once a market is created it will appear here.' : state.reason}</p>
+        <Card className="py-12 text-center"><div className="display text-2xl sm:text-3xl">{state.status === 'loading' ? 'Loading markets…' : ok ? `No markets on ${network.name} yet` : state.pending ? `${network.name} deployment pending` : 'Markets unavailable'}</div>
+          <p className="mx-auto mt-2 max-w-md break-words text-sm text-slate sm:text-base">{state.status === 'loading' ? `Reading the ${network.name} realm.` : ok ? 'Once a market is created it will appear here.' : state.reason}</p>
           {ok && <div className="mt-6 flex justify-center gap-3"><Btn onClick={() => go('#/app/create')}>Create a Cribb</Btn></div>}</Card>
       ) : (
         <Card className="!p-0">
@@ -270,7 +284,7 @@ function Markets({ markets, state, initialQ = '' }) {
     </div>)
 }
 
-function Vault({ m, wallet, net, refreshWallet, refreshMarkets }) {
+function Vault({ m, wallet, net, network, refreshWallet, refreshMarkets }) {
   const [pos, setPos] = useState({ status: 'idle' })       // on-chain position via PositionJSON
   const [tab, setTab] = useState('Supply'), [out, setOut] = useState(false), [amt, setAmt] = useState(''), [borrower, setBorrower] = useState('')
   const [ack, setAck] = useState(false), [tx, setTx] = useState(null)
@@ -280,9 +294,9 @@ function Vault({ m, wallet, net, refreshWallet, refreshMarkets }) {
     if (!wallet) return setPos({ status: 'idle' })
     let live = true
     setPos({ status: 'loading' })
-    fetchPosition(m.id, wallet.address).then(v => live && setPos({ status: 'ok', v })).catch(e => live && setPos({ status: 'unavailable', reason: e.message }))
+    fetchPosition(network, m.id, wallet.address).then(v => live && setPos({ status: 'ok', v })).catch(e => live && setPos({ status: 'unavailable', reason: e.message }))
     return () => { live = false }
-  }, [m.id, wallet, m.totalBorrowAssets, m.totalSupplyAssets])
+  }, [network, m.id, wallet, m.totalBorrowAssets, m.totalSupplyAssets])
 
   const s = stats(m)
   const prices = useUsdPrices(), gUsd = gnotUsd(prices), cUsd = collateralUsd(prices, m)
@@ -297,7 +311,7 @@ function Vault({ m, wallet, net, refreshWallet, refreshMarkets }) {
   // Exact: borrow shares come straight from PositionJSON. A position without debt may always take its collateral back
   // (contract rule), so neither pause nor oracle state blocks that exit. Unknown (position not loaded) -> null.
   const hasDebt = pos.status === 'ok' ? pos.v.borrowShares > 0n : null
-  const bad = !ready ? (wallet ? 'Wrong network' : 'Connect Adena first') : !caps[writeKey] ? 'Realm function unavailable' : oracleActionBlock(writeKey, m, hasDebt) ? oracleActionBlock(writeKey, m, hasDebt)
+  const bad = !ready ? (wallet ? (net?.reason === 'unsupported' ? 'Unsupported wallet network' : `Wallet not on ${network.name}`) : 'Connect Adena first') : !caps[writeKey] ? 'Realm function unavailable' : oracleActionBlock(writeKey, m, hasDebt) ? oracleActionBlock(writeKey, m, hasDebt)
     : m.paused && ['supply', 'borrow', 'depositCollateral', 'withdrawCollateral'].includes(writeKey) && !(writeKey === 'withdrawCollateral' && hasDebt === false) ? 'Market is paused'
     : m.badDebt > 0n && ['supply', 'borrow', 'depositCollateral'].includes(writeKey) ? 'Market carries bad debt'
     : !(units && units > 0n) ? 'Enter an amount'
@@ -309,24 +323,24 @@ function Vault({ m, wallet, net, refreshWallet, refreshMarkets }) {
 
   async function run() {
     setTx(null)
-console.log('[Cribb submit]', { tab, out, writeKey, amount: String(units), marketId: m.id })
+console.log('[Cribb submit]', { network: network.id, tab, out, writeKey, amount: String(units), marketId: m.id })
+    if (getActiveNetwork().id !== network.id) return setTx({ phase: 'failed', message: 'The selected network changed while this form was open. Nothing was sent.' })
     const amount = units ?? 0n
     const p = { marketId: m.id, amount, borrower: borrower.trim(), minShares: 0n, maxShares: MAX_U64, maxDebtShares: MAX_U64, minCollateralOut: 0n }
     try {
-      if (writeKey === 'supply') p.minShares = (await previewShares('supply', m.id, amount)) * 9950n / 10000n
-      if (writeKey === 'withdraw') { const x = await previewShares('withdraw', m.id, amount); p.maxShares = (x * 10050n + 9999n) / 10000n }
-      if (writeKey === 'borrow') { const x = await previewShares('borrow', m.id, amount); p.maxDebtShares = (x * 10050n + 9999n) / 10000n }
+      if (writeKey === 'supply') p.minShares = (await previewShares(network, 'supply', m.id, amount)) * 9950n / 10000n
+      if (writeKey === 'withdraw') { const x = await previewShares(network, 'withdraw', m.id, amount); p.maxShares = (x * 10050n + 9999n) / 10000n }
+      if (writeKey === 'borrow') { const x = await previewShares(network, 'borrow', m.id, amount); p.maxDebtShares = (x * 10050n + 9999n) / 10000n }
     } catch (e) {
       if (m.dec != null) return setTx({ phase: 'failed', message: `Could not compute the slippage guard: ${e.message}` })   // Stage B realm: never fall back to "no guard" silently
     }
     const steps = []
     if (tab === 'Collateral' && !out) {
       let spender = ''
-      try { spender = await fetchRealmAddress() } catch { spender = REALM_ADDR }
-      if (!spender) return setTx({ phase: 'failed', message: 'Cannot determine the Cribb realm address (RealmAddress view failed and VITE_REALM_ADDR is not set); cannot approve the GRC20 transfer.' })
-      steps.push(['Approve collateral', cb => approveCollateral(m.path, spender, amount, cb)])
+      try { spender = await verifiedRealmAddress(network) } catch (e) { return setTx({ phase: 'failed', message: `Cannot verify the ${network.name} Cribb realm address, so the GRC20 approval was not sent: ${e.message}` }) }
+      steps.push(['Approve collateral', cb => approveCollateral(network, m.path, spender, amount, cb)])
     }
-    steps.push([tab, cb => writeTx(writeKey, p, cb)])
+    steps.push([tab, cb => writeTx(network, writeKey, p, cb)])
     if (await runTx(steps, setTx)) { setAmt(''); await Promise.all([refreshWallet(), refreshMarkets()]) }
   }
   const inp = 'w-full rounded-xl border border-obsidian/15 bg-white px-4 py-3 font-mono text-base outline-none transition focus:border-obsidian focus:ring-2 focus:ring-lime'
@@ -377,7 +391,8 @@ console.log('[Cribb submit]', { tab, out, writeKey, amount: String(units), marke
           {tab === 'Repay' && pos.status === 'ok' && pos.v.debtAssets != null && pos.v.debtAssets > 0n && <button type="button" onClick={() => setAmt(formatUnits(pos.v.debtAssets + pos.v.debtAssets / 1000n + 1000n, 6, 6))} className="mt-2 rounded-full border border-obsidian/15 px-3 py-1.5 text-left text-xs transition hover:border-obsidian active:scale-[.98]">Fill full debt (+0.1% buffer for interest; the excess is refunded)</button>}
           {tab === 'Liquidate' && <p className="mt-3 text-xs text-slate">Permissionless: the realm repays up to the attached GNOT only if the borrower is liquidatable (50% close factor), and sends you their collateral plus bonus. Requires a direct wallet call.</p>}
           {needsAck && <label className="mt-4 flex gap-2 rounded-lg bg-paper p-3 text-xs"><input type="checkbox" checked={ack} onChange={e => setAck(e.target.checked)} className="mt-0.5 accent-[#11151C]" /><span>{GAPS.liquidationGuard} I accept that this transaction is sent without a collateral guard.</span></label>}
-          <Btn onClick={run} disabled={busy || !!bad} className="mt-5 w-full">{busy ? (tx.phase === 'signing' ? 'Confirm in Adena…' : 'Waiting for confirmation…') : bad || (tab === 'Supply' ? (out ? 'Withdraw GNOT' : 'Supply GNOT') : tab === 'Collateral' ? (out ? 'Withdraw collateral' : 'Deposit collateral') : tab === 'Borrow' ? 'Borrow GNOT' : tab === 'Repay' ? 'Repay' : 'Liquidate')}</Btn>
+          <div className="mt-5 flex items-center justify-between gap-3 text-xs"><span className="text-slate">You will sign on</span><span className={`rounded-full px-2.5 py-1 font-mono ${network.isTestnet ? 'bg-paper' : 'bg-obsidian text-lime'}`}>{network.name} · {network.chainId}</span></div>
+          <Btn onClick={run} disabled={busy || !!bad} className="mt-2 w-full">{busy ? (tx.phase === 'signing' ? 'Confirm in Adena…' : 'Waiting for confirmation…') : bad || (tab === 'Supply' ? (out ? 'Withdraw GNOT' : 'Supply GNOT') : tab === 'Collateral' ? (out ? 'Withdraw collateral' : 'Deposit collateral') : tab === 'Borrow' ? 'Borrow GNOT' : tab === 'Repay' ? 'Repay' : 'Liquidate')}</Btn>
           <TxStatus tx={tx} />
         </Card>
       </div>
@@ -388,7 +403,7 @@ function Field({ f, set, k, label, suffix }) {
   return <label className="block min-w-0 text-xs text-slate sm:text-sm">{label}<div className="relative mt-1"><input value={f[k]} onChange={set(k)} inputMode="decimal" className={`w-full min-w-0 rounded-xl border border-obsidian/15 py-3 pl-4 font-mono text-base text-obsidian outline-none transition focus:border-obsidian focus:ring-2 focus:ring-lime ${suffix ? (suffix.length > 3 ? 'pr-16' : 'pr-9') : 'pr-4'}`} />{suffix && <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 font-mono text-xs text-slate sm:text-sm">{suffix}</span>}</div></label>
 }
 
-function Create({ wallet, net }) {
+function Create({ wallet, net, network }) {
   const [tx, setTx] = useState(null)
   const caps = capabilities()
   const [f, setF] = useState({ path: '', dec: 6, ltv: 70, liq: 80, bonus: 5, base: 2, sl: 6, sh: 60, kink: 80, q: 3, rf: '', age: '', jump: '', mind: '' })
@@ -415,7 +430,7 @@ function Create({ wallet, net }) {
   const ready = !!wallet && !!net?.ok
   async function submit() {
     setTx(null)
-    await runTx([['Create market', cb => writeTx('createMarket', { path: f.path.trim(), dec: n('dec'), ltvBps: bps('ltv'), liqBps: bps('liq'), bonusBps: bps('bonus'), baseBps: bps('base'), slopeLowBps: bps('sl'), slopeHighBps: bps('sh'), kinkBps: bps('kink'), quorum: Number(f.q), reserveFactorBps: bps('rf'), maxPriceAgeBlocks: Number(f.age), maxPriceJumpBps: bps('jump'), minDebtUgnot: parseUnits(String(f.mind), 6) }, cb)]], setTx)
+    await runTx([['Create market', cb => writeTx(network, 'createMarket', { path: f.path.trim(), dec: n('dec'), ltvBps: bps('ltv'), liqBps: bps('liq'), bonusBps: bps('bonus'), baseBps: bps('base'), slopeLowBps: bps('sl'), slopeHighBps: bps('sh'), kinkBps: bps('kink'), quorum: Number(f.q), reserveFactorBps: bps('rf'), maxPriceAgeBlocks: Number(f.age), maxPriceJumpBps: bps('jump'), minDebtUgnot: parseUnits(String(f.mind), 6) }, cb)]], setTx)
   }
   const fld = { f, set }
   return (
@@ -432,7 +447,8 @@ function Create({ wallet, net }) {
       </Card>
       <div className={`break-words rounded-xl px-4 py-3 text-xs sm:text-sm ${errs.length ? 'bg-red-50 text-red-800' : 'bg-lime/20'}`}>
         {errs.length ? errs.map(e => <div key={e}>• {e}</div>) : <>Solvency check passed: {n('liq')}% × (1 + {n('bonus')}%) = {(n('liq') * (1 + n('bonus') / 100)).toFixed(1)}% ≤ 100%</>}</div>
-      <Btn onClick={submit} disabled={!!errs.length || !ready || busy || !caps.createMarket} className="w-full">{!wallet ? 'Connect Adena to deploy' : !ready ? 'Wrong network' : !caps.createMarket ? 'Realm function unavailable' : busy ? 'Waiting for confirmation…' : 'Deploy isolated Cribb'}</Btn>
+      <div className="flex items-center justify-between gap-3 text-xs"><span className="text-slate">You will sign on</span><span className={`rounded-full px-2.5 py-1 font-mono ${network.isTestnet ? 'bg-paper' : 'bg-obsidian text-lime'}`}>{network.name} · {network.chainId}</span></div>
+      <Btn onClick={submit} disabled={!!errs.length || !ready || busy || !caps.createMarket} className="w-full">{!wallet ? 'Connect Adena to deploy' : !ready ? `Wallet not on ${network.name}` : !caps.createMarket ? 'Realm function unavailable' : busy ? 'Waiting for confirmation…' : 'Deploy isolated Cribb'}</Btn>
       {!caps.createMarket && <p className="text-sm text-slate">Market creation is unavailable: this realm does not export CreateMarketSimple.</p>}
       <TxStatus tx={tx} />
     </div>)
@@ -446,53 +462,75 @@ async function adenaConnectQuiet() {
 }
 
 export default function AppShell({ route }) {
+  const [network, setNetwork] = useState(getActiveNetwork)
   const [wallet, setWallet] = useState(null), [err, setErr] = useState(''), [net, setNet] = useState(null)
-  const [mk, setMk] = useState({ status: 'loading', list: [] })
+  const [mk, setMk] = useState({ status: 'loading', list: [], networkId: network.id })
   const [terms, setTerms] = useState(() => { try { return sessionStorage.getItem('cribb-terms') !== '1' } catch { return true } })
   const parts = route.split('/'), view = parts[2] || 'markets'
+  // Always holds the CURRENT selected network, so async work that finishes after a switch can tell it is stale and drop its result.
+  const netRef = useRef(network)
+  netRef.current = network
+  useEffect(() => subscribeNetwork(n => { setNetwork(n); setErr('') }), [])
+  const choose = id => { if (id === network.id) return; setActiveNetwork(id); if (view === 'vault') go('#/app/markets') }
 
   const refreshWallet = useCallback(async (acct) => {
+    const stale = () => netRef.current.id !== network.id
     try {
       const off = (() => { try { return localStorage.getItem(OFF_KEY) === '1' } catch { return false } })()
       if (off && !acct) { setNet(null); return setWallet(null) }   // user disconnected in-app: don't silently reconnect
       const a = acct || await adenaConnectQuiet()
-      if (!a) return setWallet(null)
-      const v = await validateNetwork(a); setNet(v)
+      if (stale()) return
+      if (!a) { setNet(null); return setWallet(null) }
+      const v = await validateNetwork(a, network)
+      if (stale()) return
+      setNet(v)
       let balance = null
-      if (v.ok) { try { balance = await nativeBalance(a.address) } catch { balance = null } }
+      if (v.ok) { try { balance = await nativeBalance(network, a.address) } catch { balance = null } }
+      if (stale()) return
       setWallet({ ...a, balance })
-    } catch { setWallet(null) }
-  }, [])
+    } catch { if (!stale()) setWallet(null) }
+  }, [network])
   const connect = async () => {
     try { setErr(''); try { localStorage.removeItem(OFF_KEY) } catch {} await refreshWallet(await adenaConnect()) }
     catch (e) { setWallet(null); setErr(e instanceof WalletError ? e.message : `Wallet error: ${e.message}`) }
   }
-  const switchNet = async () => { try { await refreshWallet(await switchToConfiguredNetwork()) } catch (e) { setErr(e.message) } }
+  // Asks Adena to switch, then trusts only what GetAccount() reports afterwards (switchWalletTo throws if the chain did not change).
+  const switchNet = async () => { try { setErr(''); await refreshWallet(await switchWalletTo(network)) } catch (e) { setErr(e.message); refreshWallet() } }
   // Adena has no programmatic "revoke site access", so disconnect is app-side: forget the account and don't auto-reconnect.
   const disconnect = () => { try { localStorage.setItem(OFF_KEY, '1') } catch {} setWallet(null); setNet(null); setErr('') }
   useEffect(() => { refreshWallet() }, [refreshWallet])
-  useEffect(() => onWalletChange(() => refreshWallet()), [refreshWallet])
+  useEffect(() => watchWallet(() => refreshWallet()), [refreshWallet])
 
   const loadMarkets = useCallback(async () => {
-    const cp = configProblems()
-    if (cp.length) return setMk({ status: 'config', list: [], reason: cp.join(' ') })
-    const v = await validateNetwork(null)
-    if (!v.ok) return setMk({ status: 'error', list: [], reason: v.message })
-    const rs = await realmStatus()
-    if (!rs.deployed) return setMk({ status: 'unavailable', list: [], reason: `The Cribb realm is not deployed at ${REALM} on this network (${rs.error}).` })
-    try { setMk({ status: 'ok', list: (await fetchMarkets()).map(norm) }) }
-    catch (e) { setMk({ status: e instanceof Unavailable ? 'unavailable' : 'error', list: [], reason: e.message }) }
-  }, [])
+    const stale = () => netRef.current.id !== network.id
+    const put = x => { if (!stale()) setMk({ ...x, list: x.list || [], networkId: network.id }) }
+    // A different network's markets are never kept on screen: reset unless this is a refresh of the same network.
+    setMk(prev => (prev.networkId === network.id ? prev : { status: 'loading', list: [], networkId: network.id }))
+    if (network.problems.length) return put({ status: 'config', reason: network.problems.join(' ') })
+    const v = await validateNetwork(null, network)
+    if (!v.ok) return put({ status: 'error', reason: v.message })
+    const rs = await realmStatus(network)
+    if (!rs.deployed) {
+      const pending = network.deployment.status === 'pending'
+      return put({ status: 'unavailable', pending, reason: pending
+        ? `The Cribb realm is not on ${network.name} yet (it was uploaded and is awaiting package approval). No markets are shown and no transactions are possible until it is live. (${rs.error})`
+        : `The Cribb realm is not deployed at ${network.realm} on ${network.name} (${rs.error}).` })
+    }
+    try { put({ status: 'ok', list: (await fetchMarkets(network)).map(norm) }) }
+    catch (e) { put({ status: e instanceof Unavailable ? 'unavailable' : 'error', reason: e.message }) }
+  }, [network])
   useEffect(() => { loadMarkets() }, [loadMarkets])
 
-  const m = mk.list.find(x => String(x.id) === parts[3])
+  // What is rendered can only ever be the selected network's own data.
+  const shown = mk.networkId === network.id ? mk : { status: 'loading', list: [] }
+  const m = shown.list.find(x => String(x.id) === parts[3])
   return (
     <div className="min-h-svh bg-paper">
       {terms && <Terms onOk={() => { try { sessionStorage.setItem('cribb-terms', '1') } catch {} setTerms(false) }} />}
-      <Header view={view} wallet={wallet} net={net} connect={connect} switchNet={switchNet} refresh={() => refreshWallet()} disconnect={disconnect} err={err} />
+      <Header view={view} wallet={wallet} net={net} network={network} choose={choose} connect={connect} switchNet={switchNet} refresh={() => refreshWallet()} disconnect={disconnect} err={err} />
       <main className="mx-auto max-w-7xl px-4 py-6 md:px-8 md:py-10">
-        {view === 'create' ? <Create wallet={wallet} net={net} /> : view === 'vault' && m ? <Vault key={m.id} m={m} wallet={wallet} net={net} refreshWallet={() => refreshWallet()} refreshMarkets={loadMarkets} /> : <Markets key={parts[3] || ''} markets={mk.list} state={mk} initialQ={view === 'markets' && parts[3] ? decodeURIComponent(parts[3]) : ''} />}
+        {view === 'create' ? <Create key={network.id} wallet={wallet} net={net} network={network} /> : view === 'vault' && m ? <Vault key={`${network.id}:${m.id}`} m={m} wallet={wallet} net={net} network={network} refreshWallet={() => refreshWallet()} refreshMarkets={loadMarkets} /> : <Markets key={`${network.id}:${parts[3] || ''}`} markets={shown.list} state={shown} network={network} initialQ={view === 'markets' && parts[3] ? decodeURIComponent(parts[3]) : ''} />}
       </main>
-      <footer className="break-all px-4 pb-[calc(2rem+env(safe-area-inset-bottom))] text-center font-mono text-[11px] text-slate md:text-xs">{REALM}</footer>
+      <footer className="break-all px-4 pb-[calc(2rem+env(safe-area-inset-bottom))] text-center font-mono text-[11px] text-slate md:text-xs">{network.name} · {network.chainId} · {network.realm}</footer>
     </div>)
 }

@@ -2,7 +2,7 @@ import { parseQevalString } from '../../frontend/src/lib/qeval.js'
 import { parseMarketView, parseOracleView } from '../../frontend/src/lib/views.js'
 import { Reject } from './gnoswap.js'
 
-const POOL_REALM = 'gno.land/r/gnoswap/pool'
+import { POOL_REALM } from './twap.js'
 const sleep = ms => new Promise(r => setTimeout(r, ms))
 
 /** Bounded retry for READS only. Transactions are never retried. */

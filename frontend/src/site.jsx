@@ -34,7 +34,7 @@ export function CTA({ children = 'Cribb It', className = '' }) {
 }
 
 // Hamburger + full-screen drawer listing every nav link. Used on the landing page, docs and inside the app (mobile only).
-export function MenuButton({ active, top = 'top-[calc(4rem+env(safe-area-inset-top))]', className = '' }) {
+export function MenuButton({ active, top = 'top-[calc(4rem+env(safe-area-inset-top))]', className = '', children }) {
   const [open, setOpen] = useState(false)
   useEffect(() => {
     document.body.style.overflow = open ? 'hidden' : ''
@@ -64,6 +64,7 @@ export function MenuButton({ active, top = 'top-[calc(4rem+env(safe-area-inset-t
             </li>
           ))}
         </ul>
+        {open && children && <div className="mx-auto max-w-7xl px-5 pb-10">{children}</div>}
       </nav>
     </>
   )

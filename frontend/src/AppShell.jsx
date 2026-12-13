@@ -138,7 +138,7 @@ const OFF_KEY = 'cribb-wallet-off'
 const short = a => `${a.slice(0, 6)}…${a.slice(-4)}`
 
 // WalletConnect-style account menu: address (copy), balance (refresh), network status + switch, disconnect.
-function WalletMenu({ wallet, net, network, switchNet, refresh, disconnect }) {
+function WalletMenu({ wallet, net, network, choose, switchNet, refresh, disconnect }) {
   const [open, setOpen] = useState(false), [copied, setCopied] = useState(false), [busy, setBusy] = useState('')
   useEffect(() => {
     if (!open) return
@@ -163,7 +163,7 @@ function WalletMenu({ wallet, net, network, switchNet, refresh, disconnect }) {
       </button>
       {open && <>
         <button aria-label="Close wallet menu" onClick={() => setOpen(false)} className="fixed inset-0 z-40 cursor-default bg-obsidian/20 sm:bg-transparent" />
-        <div role="dialog" aria-label="Wallet" className="fixed inset-x-3 top-16 z-50 rounded-2xl border border-obsidian/10 bg-white p-2 text-left shadow-xl sm:absolute sm:inset-x-auto sm:right-0 sm:top-full sm:mt-2 sm:w-80">
+        <div role="dialog" aria-label="Wallet" className="fixed inset-x-3 top-16 z-50 max-h-[calc(100svh-5rem)] overflow-y-auto sm:max-h-none rounded-2xl border border-obsidian/10 bg-white p-2 text-left shadow-xl sm:absolute sm:inset-x-auto sm:right-0 sm:top-full sm:mt-2 sm:w-80">
           <div className="px-3 pb-1 pt-2 text-xs text-slate">Adena wallet</div>
           <button onClick={copy} className={row} title="Copy address">
             <span className="min-w-0 break-all font-mono text-[13px]">{wallet.address}</span>
@@ -175,6 +175,7 @@ function WalletMenu({ wallet, net, network, switchNet, refresh, disconnect }) {
             <button onClick={doRefresh} disabled={!!busy} className="rounded-full border border-obsidian/15 px-3 py-1.5 text-xs transition hover:border-obsidian disabled:opacity-50">{busy === 'refresh' ? 'Refreshing…' : 'Refresh'}</button>
           </div>
           <div className="mx-3 border-t border-obsidian/10 py-3">
+            <div className="mb-3 sm:hidden"><NetworkSwitch network={network} choose={choose} /></div>
             <div className="flex items-center justify-between gap-3 text-sm">
               <div><div className="text-xs text-slate">Network</div>
                 <div className="mt-0.5 font-mono text-[13px]">{wallet.chainId || 'unknown'}{net?.walletNetwork ? ` · ${net.walletNetwork.name}` : ' · unsupported'}</div></div>
@@ -209,14 +210,15 @@ function Header({ view, wallet, net, network, choose, connect, switchNet, refres
         <a href="#/" className="display text-xl md:text-2xl">Cribb</a>
         <nav className="ml-2 hidden gap-1 md:flex">{[...tabs.map(([k, l]) => [`#/app/${k}`, l, view === k || (k === 'markets' && view === 'vault')]), ['#/docs', 'Docs', false]].map(([h, l, on]) => (
           <a key={h} href={h} className={`rounded-full px-3 py-1.5 text-[13px] font-medium transition ${on ? 'bg-obsidian text-white' : 'text-slate hover:bg-paper hover:text-obsidian'}`}>{l}</a>))}</nav>
-        <NetworkSwitch network={network} choose={choose} className="hidden sm:inline-flex" />
+        <div className="hidden sm:block"><NetworkSwitch network={network} choose={choose} /></div>
         <div className="ml-auto flex min-w-0 items-center gap-1 text-right">
-          {wallet ? <WalletMenu wallet={wallet} net={net} network={network} switchNet={switchNet} refresh={refresh} disconnect={disconnect} />
+          {wallet ? <WalletMenu wallet={wallet} net={net} network={network} choose={choose} switchNet={switchNet} refresh={refresh} disconnect={disconnect} />
             : <Btn onClick={connect} className="!px-4 !py-2 !text-[13px]">Connect Adena</Btn>}
-          <MenuButton top="top-[calc(3.5rem+env(safe-area-inset-top))]" active={view === 'create' ? 'create' : 'markets'} />
+          <MenuButton top="top-[calc(3.5rem+env(safe-area-inset-top))]" active={view === 'create' ? 'create' : 'markets'}>
+            {!wallet && <div className="text-left sm:hidden"><div className="mb-2 text-xs text-slate">Network</div><NetworkSwitch network={network} choose={choose} /></div>}
+          </MenuButton>
         </div>
       </div>
-      <div className="flex justify-center border-t border-obsidian/10 py-1.5 sm:hidden"><NetworkSwitch network={network} choose={choose} /></div>
       {!network.isTestnet && <div className="bg-obsidian px-4 py-1.5 text-center text-xs text-lime">{network.name} · transactions use real GNOT · Cribb is unaudited</div>}
       {(err || bad) && <div role="alert" className="bg-amber-50 px-4 py-2 text-center text-xs text-amber-900 sm:text-sm">{bad ? net.message : err}{bad && (net.reason === 'wallet' || net.reason === 'unsupported') && <button onClick={switchNet} className="ml-3 underline">Switch Adena to {network.short}</button>}</div>}
     </header>)

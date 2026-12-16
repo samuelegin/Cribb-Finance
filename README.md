@@ -12,22 +12,10 @@ Cribb gives every new token, DAO, and DeFi application in the Gno.land ecosystem
 | --- | --- |
 | Network | Gno.land Mainnet (`gnoland-1`) and Onyx testnet (`onyx-1`) |
 | Core lending flow | Implemented: create market, supply GNOT, deposit collateral, borrow GNOT, repay, withdraw |
-| Liquidation | Implemented in the realm, still under verification |
+| Liquidation | Implemented in the realm |
 | Demo price feed | Controlled oracle on Railway (`controlled-oracle/`) |
 | Live USD values in the UI | Implemented (GnoSwap reference prices, display only) |
 | GnoSwap TWAP updater (`updater/`) | Built, disabled |
-
-## Deployments
-
-### Gno.land Mainnet (`gnoland-1`)
-
-- Package (`/p/`): https://gno.land/p/g1faxqz4h5ydulcswfjpykka8umdemmcgj006slm/cribb
-- Realm (`/r/`): https://gno.land/r/g1faxqz4h5ydulcswfjpykka8umdemmcgj006slm/cribb
-
-### Gno.land Onyx Testnet (`onyx-1`)
-
-- Package (`/p/`): https://onyx.testnets.gno.land/p/g1faxqz4h5ydulcswfjpykka8umdemmcgj006slm/cribb
-- Realm (`/r/`): https://onyx.testnets.gno.land/r/g1faxqz4h5ydulcswfjpykka8umdemmcgj006slm/cribb
 
 ## The Problem
 
@@ -107,15 +95,6 @@ Interest accrues according to each market's utilization-based interest-rate mode
 
 **Two independent ways to participate:** Supply GNOT to earn lending yield, or deposit GRC20 collateral to access GNOT credit. You can also simply create a market and let others participate.
 
-## Live USD Values
-
-The interface shows USD next to GNOT and collateral amounts, so users can read balances, positions and borrowing room in familiar terms.
-
-- **Where:** wallet balance, market totals, collateral price, available liquidity and collateral locked (market list), supplied, collateral, debt and reserves (market page), position collateral value and remaining borrowing room, the amount typed into any action, and the Create form (token reference price, minimum debt).
-- **Source:** GnoSwap's public price API, refreshed every 60 seconds and when the tab regains focus. If the browser blocks the direct call, the app uses the same-origin rewrite in `vercel.json` / `vite.config.js`.
-- **Display only:** USD figures are never used in a transaction and are not the on-chain oracle price. If the feed is unavailable, USD lines simply do not appear.
-- **Note:** GnoSwap prices reflect mainnet, not Onyx.
-
 ## Architecture
 
 Cribb uses a Gno-native package and realm architecture.
@@ -181,18 +160,60 @@ Cribb has progressed beyond a frontend mockup. Its contracts have been deployed 
 - Debt repayment.
 - Collateral withdrawal.
 
-## Demo oracle
+## Oracle Architecture and TWAP Integration
 
-For the demo, prices are posted by a controlled oracle: a cron job in `controlled-oracle/` that submits prices chosen by the team through the realm's normal `SubmitPrice` path. It runs every 5 minutes on Railway (`railway.json`).
+### Why Cribb currently uses a controlled oracle
 
-- Prices are set in `controlled-oracle/prices.json` or the `PRICES_JSON` Railway variable. Big moves are walked in steps so the circuit breaker does not trip.
-- Each market runs in `fixed` mode (publish the configured price) or `wobble` mode (a small random variation, at most ±500 bps, so the UI looks live).
-- The reporter wallet must be the only registered reporter, with market quorum 1.
-- It reuses the RPC reader and signer from `updater/`, runs in dry-run mode unless `DRY_RUN` is exactly `false`, and refuses to run unless `CHAIN_ID` is `onyx-1` or `dev`.
-- The frontend labels the feed as a demo oracle.
-- The original GnoSwap TWAP updater in `updater/` is kept, disabled and unchanged.
+Cribb was designed to use on-chain TWAP pricing through GnoSwap. Before relying on this integration, we investigated multiple GnoSwap liquidity pools across Onyx Testnet and Gno.land Mainnet.
 
-This is a trusted price source, not a market oracle. It is for demonstration only.
+Our investigation revealed an important ecosystem-level limitation: available pool observation histories and trading activity were not consistently sufficient to support dependable historical TWAP pricing.
+
+We observed several challenges:
+
+- Some pools had insufficient initialized historical observations.
+- Existing observations could be separated by long periods, indicating sparse observation updates.
+- Some pools had insufficient recent activity to maintain the freshness required by our configured lookback window.
+- Increasing `observationCardinalityNext` reserves capacity for future observations but does not create historical data or generate new observations without subsequent pool activity.
+- A successful `OracleConsult` response does not, by itself, prove that a genuine historical TWAP exists for the requested period. The result must be validated against actual observation coverage.
+
+#### Example: Onyx WUGNOT/GNS pool
+
+Our investigation of the WUGNOT/GNS 0.3% pool on Onyx found an observation cardinality of 100, but only three initialized observations.
+
+The observations were approximately 2 hours 14 minutes and 1 hour 13 minutes apart. The newest initialized observation was not being refreshed frequently enough for the updater's freshness requirements.
+
+This demonstrated that observation capacity alone was not the issue. Pool activity and observation-update frequency were also critical.
+
+#### Example: Mainnet WUGNOT/GNS pool
+
+Further investigation on Gno.land Mainnet found:
+
+- Pool existence confirmed.
+- Current tick: `14075`.
+- `observationCardinality`: `1`.
+- `observationCardinalityNext`: `1`.
+- Only one initialized observation.
+
+Although `OracleConsult` returned a tick and harmonic mean liquidity, the available history could not establish a genuine historical TWAP over our target lookback window.
+
+We therefore chose not to treat the returned value as verified historical market pricing.
+
+### Controlled oracle for the current demo
+
+Rather than introduce an unreliable price feed into a lending protocol, we implemented a controlled demo oracle.
+
+The service is a cron job in `controlled-oracle/` that submits team-configured prices through the realm's normal `SubmitPrice` path. It runs every five minutes on Railway (`railway.json`).
+
+- Prices are configured in `controlled-oracle/prices.json` or through the `PRICES_JSON` Railway variable.
+- Large price movements are submitted in steps to respect the protocol's circuit-breaker limits.
+- Each market supports `fixed` mode (publish a configured price) or `wobble` mode (a small variation of at most ±500 bps for demonstration).
+- The reporter wallet must be the only registered reporter, with market quorum set to 1.
+- The service reuses the RPC reader and signer from `updater/`.
+- It runs in dry-run mode unless `DRY_RUN` is exactly `false`.
+- It refuses to run unless `CHAIN_ID` is `onyx-1` or `dev`.
+- The frontend explicitly labels this feed as a demo oracle.
+
+This is a trusted, team-controlled price source, not a permissionless market-price oracle. It is intended exclusively for demonstration.
 
 ### Railway setup
 
@@ -216,6 +237,31 @@ One-time on-chain setup with the admin key: `AddReporter` for the new reporter w
 
 Start with `DRY_RUN=true`, read the logs, then switch to `false`. A successful Railway run does not by itself prove a price was accepted on-chain: the job logs a post-submit readback (`newPrice`, `usable`, `tripped`), and the market's on-chain oracle state is the source of truth. A tripped circuit breaker needs administrator recovery (`RecoverOracle`). See `controlled-oracle/README.md` for details.
 
+### TWAP updater: implemented, awaiting reliable market data
+
+The original GnoSwap TWAP updater remains in `updater/`, separate from the controlled demo oracle.
+
+It contains the infrastructure for:
+
+- Reading GnoSwap pool observations.
+- Calculating time-weighted average ticks using integer arithmetic.
+- Validating historical observation coverage and freshness.
+- Checking liquidity and price divergence.
+- Rejecting stale observations and insufficient historical coverage.
+- Preparing validated prices for Cribb's normal oracle submission flow.
+
+The remaining challenge is obtaining sufficiently active pools with reliable observation history across the required lookback period.
+
+We have deliberately retained strict validation rather than weakening the safeguards to make an unreliable TWAP appear operational.
+
+Once suitable observation coverage and pool activity are available and verified, the updater can be connected to Cribb's normal oracle submission flow, replacing the controlled demo feed.
+
+**The controlled oracle is an interim demonstration mechanism. The TWAP integration is implemented and retained, pending reliable observation coverage and final integration validation.**
+
+### Security and transparency
+
+The controlled oracle introduces trust in the configured reporter and team-selected prices.
+
 ## Screenshots
 
 | Markets | Create a Cribb |
@@ -225,6 +271,18 @@ Start with `DRY_RUN=true`, read the logs, then switch to `false`. A successful R
 | Supply | Borrow |
 | ------ | ------ |
 | ![Supply](docs/screenshots/supply.png) | ![Borrow](docs/screenshots/borrow.png) |
+
+## Deployments
+
+### Gno.land Mainnet (`gnoland-1`)
+
+- Package (`/p/`): https://gno.land/p/g1faxqz4h5ydulcswfjpykka8umdemmcgj006slm/cribb
+- Realm (`/r/`): https://gno.land/r/g1faxqz4h5ydulcswfjpykka8umdemmcgj006slm/cribb
+
+### Gno.land Onyx Testnet (`onyx-1`)
+
+- Package (`/p/`): https://onyx.testnets.gno.land/p/g1faxqz4h5ydulcswfjpykka8umdemmcgj006slm/cribb
+- Realm (`/r/`): https://onyx.testnets.gno.land/r/g1faxqz4h5ydulcswfjpykka8umdemmcgj006slm/cribb
 
 ## Running Locally
 
@@ -313,7 +371,6 @@ Important limitations include:
 
 - **Oracle trust assumptions:** The demo oracle is fully admin-controlled, and the underlying reporter model carries trust and manipulation risks.
 - **Oracle availability:** A thin reporter quorum or oracle failure can affect borrowing, withdrawals, and liquidations.
-- **Liquidation verification:** Liquidation behavior requires further dedicated testing.
 - **External token integration:** GRC20 registry and transfer behavior must be validated against the relevant deployed implementations.
 - **USD display:** USD values are mainnet GnoSwap reference prices, shown for information only.
 
@@ -331,7 +388,7 @@ Cribb's long-term vision is to become a unified credit and liquidity layer for t
 | Completed | Frontend wallet integration and lending lifecycle |
 | Completed | Live USD reference values across the interface |
 | In progress | Security review and additional adversarial testing |
-| Planned | Dedicated liquidation testing and oracle improvements |
+| Planned | Oracle improvements |
 | Planned | **GnoSwap oracle integration** (the TWAP reader in `updater/` is built but disabled): Integrate GnoSwap market data and pricing infrastructure to strengthen collateral price discovery and reduce reliance on the initial reporter-based oracle model |
 | Planned | **Unified token launch and liquidity:** Enable builders to launch GRC20 tokens and access Cribb market creation and liquidity provisioning from one interface |
 | Planned | **Launch-to-lending experience:** Connect token launches, immediate liquidity provisioning, and lending market creation so new projects can move from token creation to financial utility in one place |

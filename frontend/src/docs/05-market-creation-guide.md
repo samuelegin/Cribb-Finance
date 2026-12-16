@@ -204,8 +204,6 @@ Market creators should:
 - Communicate relevant market risks to potential suppliers and borrowers.
 - Monitor market behaviour and report suspected protocol issues.
 
-Market creators should not imply that a market is endorsed, audited, or guaranteed safe simply because it can be created through Cribb.
-
 ## 5.9 Market Lifecycle
 
 A Cribb market generally progresses through the following stages:
@@ -240,9 +238,7 @@ Market health depends on collateral values, oracle availability, utilization, li
 
 ## 5.10 Important Configuration Disclaimer
 
-Any numerical configuration examples shown in deployment scripts, test fixtures, or demonstrations are illustrative test values. They are not recommended production parameters.
-
-Cribb is experimental software deployed on the Gno.land Onyx testnet. Market creation and configuration have not undergone an independent security audit. Do not use real funds or assume that a market is safe because its creation transaction succeeds.
+Any numerical configuration examples shown in deployment scripts, test fixtures, or demonstrations are illustrative test values.
 
 ## 5.11 Summary
 

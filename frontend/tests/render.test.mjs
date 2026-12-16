@@ -31,7 +31,7 @@ test('parseQevalString decodes Go-quoted qeval output', () => {
 test('contract error extraction + hints', () => {
   const t = 'abci: panic: cribb: GRC20 registry adapter is not verified/implemented (stack...)'
   assert.equal(extractContractError(t), 'cribb: GRC20 registry adapter is not verified/implemented')
-  assert.match(explain(t), /Stage B/)
+  assert.match(explain(t), /GRC20 registry/)
   assert.equal(extractContractError('cribb: market is paused"'), 'cribb: market is paused')
   assert.equal(explain('network down'), 'network down')
 })

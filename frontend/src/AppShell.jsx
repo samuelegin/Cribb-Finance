@@ -12,7 +12,7 @@ import RateCurve from './RateCurve.jsx'
 const pct = n => n == null ? '—' : `${(n * 100).toFixed(1)}%`
 const f2 = n => Number.isFinite(n) ? n.toLocaleString('en-US', { maximumFractionDigits: 2 }) : '—'
 const go = h => { window.location.hash = h }
-// Stage B realm: MarketJSON supplies the full RiskConfig, so rate/LTV are real. Against a Stage A realm (Render only)
+// Current realm: MarketJSON supplies the full RiskConfig, so rate/LTV are real. Against an older realm build (Render only)
 // those fields stay undefined and render as "—" (hasCfg).
 const rate = rateAt
 const norm = m => ({ ...m, supplied: Number(m.totalSupplyAssets) / 1e6, borrowed: Number(m.totalBorrowAssets) / 1e6 })
@@ -98,7 +98,7 @@ function Terms({ onOk }) {
       <div role="dialog" aria-modal="true" aria-labelledby="terms-title" className="max-h-[85svh] w-full max-w-md overflow-y-auto overscroll-contain rounded-t-3xl bg-white px-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] pt-5 sm:rounded-3xl sm:p-6">
         <div className="mx-auto mb-4 h-1 w-10 rounded-full bg-obsidian/15 sm:hidden" />
         <h2 id="terms-title" className="display text-2xl sm:text-3xl">Before you continue</h2>
-        <p className="mt-3 text-[13px] leading-relaxed text-slate">Cribb is a non-custodial interface to experimental, unaudited smart contracts on Gno.land (Gno Mainnet and the Onyx testnet). On Gno Mainnet they use real GNOT. It does not hold your assets or give financial advice. Contracts can fail, oracles can misreport, and you can lose everything you supply or deposit.</p>
+        <p className="mt-3 text-[13px] leading-relaxed text-slate">Cribb is a non-custodial interface to smart contracts on Gno.land (Gno Mainnet and the Onyx testnet). On Gno Mainnet they use real GNOT. It does not hold your assets or give financial advice. Contracts can fail, oracles can misreport, and you can lose everything you supply or deposit.</p>
         <p className="mt-2 text-[13px] leading-relaxed text-slate">Check every wallet approval before you sign. On-chain transactions cannot be reversed.</p>
         <label className="mt-4 flex cursor-pointer gap-3 rounded-xl bg-paper p-3 text-[13px] leading-snug">
           <input type="checkbox" checked={ok} onChange={e => setOk(e.target.checked)} className="mt-0.5 h-4 w-4 shrink-0 accent-[#11151C]" />
@@ -219,7 +219,7 @@ function Header({ view, wallet, net, network, choose, connect, switchNet, refres
           </MenuButton>
         </div>
       </div>
-      {!network.isTestnet && <div className="bg-obsidian px-4 py-1.5 text-center text-xs text-lime">{network.name} · transactions use real GNOT · Cribb is unaudited</div>}
+      {!network.isTestnet && <div className="bg-lime px-4 py-1.5 text-center text-xs font-medium text-obsidian">{network.name} · transactions use real GNOT</div>}
       {(err || bad) && <div role="alert" className="bg-amber-50 px-4 py-2 text-center text-xs text-amber-900 sm:text-sm">{bad ? net.message : err}{bad && (net.reason === 'wallet' || net.reason === 'unsupported') && <button onClick={switchNet} className="ml-3 underline">Switch Adena to {network.short}</button>}</div>}
     </header>)
 }
@@ -302,7 +302,7 @@ function Vault({ m, wallet, net, network, refreshWallet, refreshMarkets }) {
 
   const s = stats(m)
   const prices = useUsdPrices(), gUsd = gnotUsd(prices), cUsd = collateralUsd(prices, m)
-  // Collateral decimals come from the market config (Stage B); uiDec only rescales wugnot (0 decimals, 1 unit = 1 ugnot) for display and typing. Without any (Stage A realm) amounts are base units.
+  // Collateral decimals come from the market config; uiDec only rescales wugnot (0 decimals, 1 unit = 1 ugnot) for display and typing. Without any (older realm build), amounts are base units.
   const dec = tab === 'Collateral' ? (uiDec(m) ?? 0) : 6
   const units = parseUnits(amt, dec)
   const tone = h => h < 1.05 ? '#DC2626' : h < 1.5 ? '#F59E0B' : '#B8F328'
@@ -334,7 +334,7 @@ console.log('[Cribb submit]', { network: network.id, tab, out, writeKey, amount:
       if (writeKey === 'withdraw') { const x = await previewShares(network, 'withdraw', m.id, amount); p.maxShares = (x * 10050n + 9999n) / 10000n }
       if (writeKey === 'borrow') { const x = await previewShares(network, 'borrow', m.id, amount); p.maxDebtShares = (x * 10050n + 9999n) / 10000n }
     } catch (e) {
-      if (m.dec != null) return setTx({ phase: 'failed', message: `Could not compute the slippage guard: ${e.message}` })   // Stage B realm: never fall back to "no guard" silently
+      if (m.dec != null) return setTx({ phase: 'failed', message: `Could not compute the slippage guard: ${e.message}` })   // never fall back to "no guard" silently
     }
     const steps = []
     if (tab === 'Collateral' && !out) {
@@ -377,7 +377,7 @@ console.log('[Cribb submit]', { network: network.id, tab, out, writeKey, amount:
             })()}</Card>
           <Card><h2 className="display text-2xl sm:text-3xl">Interest rate curve</h2>
             {hasCfg(m) ? <><div className="mt-3"><RateCurve m={m} u={s.u} /></div><div className="font-mono text-xs text-slate sm:text-sm">Utilization {pct(s.u)} · Borrow {pct(s.b)} · Supply {pct(s.s)}</div></>
-              : <><div className="mt-3 font-mono text-xs text-slate sm:text-sm">Utilization {pct(s.u)} (from supplied/borrowed totals)</div><p className="mt-2 text-sm text-slate">Rate curve unavailable: this realm does not export the market configuration (Stage A realm).</p></>}</Card>
+              : <><div className="mt-3 font-mono text-xs text-slate sm:text-sm">Utilization {pct(s.u)} (from supplied/borrowed totals)</div><p className="mt-2 text-sm text-slate">Rate curve unavailable: this realm does not export the market configuration.</p></>}</Card>
         </div>
         <Card className="h-fit">
           <div role="tablist" aria-label="Action" className="no-scrollbar -mx-1 flex gap-1 overflow-x-auto rounded-full bg-paper p-1">{['Supply', 'Collateral', 'Borrow', 'Repay', 'Liquidate'].map(t => <button key={t} role="tab" aria-selected={tab === t} onClick={e => { setTab(t); setOut(false); setAmt(''); setTx(null); e.currentTarget.scrollIntoView?.({ block: 'nearest', inline: 'center', behavior: 'smooth' }) }} className={`shrink-0 flex-1 whitespace-nowrap rounded-full px-3.5 py-2 text-[13px] font-medium transition active:scale-95 ${tab === t ? 'bg-obsidian text-white shadow-sm' : 'text-slate hover:bg-white hover:text-obsidian'}`}>{t}</button>)}</div>

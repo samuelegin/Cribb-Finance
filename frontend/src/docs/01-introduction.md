@@ -191,7 +191,7 @@ The main lending lifecycle has been exercised through the frontend using testnet
 | Vite production build | Passed |
 | Onyx testnet lending lifecycle | Exercised |
 
-These results demonstrate development and testnet functionality. They do not establish financial security or production readiness.
+These results demonstrate development and testnet functionality.
 
 ### Network Information
 
@@ -212,16 +212,10 @@ These results demonstrate development and testnet functionality. They do not est
 
 ## Important Disclaimers
 
-Cribb Finance is an experimental testnet protocol.
-
-- The protocol has not undergone an independent security audit.
-- It is not intended for production use or real financial assets.
 - Oracle reporting introduces trust, availability, and manipulation risks.
 - Liquidation behavior requires further dedicated verification.
 - External GRC20 token integration must be validated against the relevant implementations.
 - Passing tests and successful testnet transactions do not guarantee financial safety.
-
-Do not use Cribb with real assets or on mainnet.
 
 Review the Security and Risk documentation before interacting with the protocol.
 

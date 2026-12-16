@@ -14,8 +14,6 @@ Follow these steps to get started:
 6. Explore the available lending markets.
 7. Supply GNOT or deposit supported GRC20 collateral to begin using a market.
 
-Cribb is an experimental testnet application. Only use testnet assets, and never transfer real funds or share your wallet recovery phrase or private keys.
-
 ## Understanding Gno.land and Onyx
 
 [Gno.land](https://gno.land) is a blockchain platform built around the Gno programming language. It provides an environment for deploying and interacting with smart contracts known as realms.
@@ -222,10 +220,6 @@ Before interacting with Cribb, make sure you have:
 - [ ] Verified that your wallet is connected to the correct network.
 
 ## Important Testnet Notice
-
-Cribb Finance is experimental software deployed on the Gno.land Onyx testnet.
-
-The contracts have undergone development testing, but this does not constitute an independent security audit or establish that the protocol is safe for real funds.
 
 Oracle behavior, liquidation mechanisms, external token integrations, and other protocol components have known limitations and require continued verification.
 

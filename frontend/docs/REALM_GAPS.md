@@ -1,12 +1,12 @@
-# Realm gaps (Stage B realm, r/g1faxqz…/cribb) — status after Stage B
+# Realm gaps (r/g1faxqz…/cribb)
 
 Verified against the shipped source (`tests/abi-vs-realm.test.mjs`) and real VM output (`tests/fixtures`, `tests/views.test.mjs`).
 
-| # | Stage A gap | Stage B status |
+| # | Earlier gap | Status |
 |---|---|---|
 | G1 | No per-user read | **Closed**: `PositionJSON(marketId, user, asOfHeight)` |
 | G2 | No market-config / price / share-totals read | **Closed**: `MarketJSON(marketId, asOfHeight)`, `OracleJSON`, `Preview{Supply,Withdraw,Borrow}Shares` |
-| G3 | `Render(path)` ignores `path` | **Open, intentionally**: root `Render("")` format unchanged (the legacy parser and Stage A fallback depend on it); JSON views replace its role |
+| G3 | `Render(path)` ignores `path` | **Open, intentionally**: root `Render("")` format unchanged (the legacy parser and older-realm fallback depend on it); JSON views replace its role |
 | G4 | `CreateMarket` takes a struct | **Closed**: `CreateMarketSimple` (14 primitive args). VM source confirms struct args are rejected by `convertArgToGno` |
 | G5 | No GRC20 adapter | **Closed locally**: adapter over `gno.land/r/nt/grc20reg/v0`, tested with a real GRC20. **Unverified** against Onyx's deployed registry |
 | G6 | Token Approve/BalanceOf API not fixed | **Partly**: the app uses the token realm's own `Approve(spender, amount)` / `BalanceOf(owner)` (upstream foo20 shape); tokens that differ cannot be approved from the app. Spender address now comes from `RealmAddress()` |

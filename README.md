@@ -10,15 +10,24 @@ Cribb gives every new token, DAO, and DeFi application in the Gno.land ecosystem
 
 | Item | Status |
 | --- | --- |
-| Network | Gno.land Onyx testnet (`onyx-1`) |
+| Network | Gno.land Mainnet (`gnoland-1`) and Onyx testnet (`onyx-1`) |
 | Core lending flow | Implemented: create market, supply GNOT, deposit collateral, borrow GNOT, repay, withdraw |
 | Liquidation | Implemented in the realm, still under verification |
 | Demo price feed | Controlled oracle on Railway (`controlled-oracle/`) |
 | Live USD values in the UI | Implemented (GnoSwap reference prices, display only) |
 | GnoSwap TWAP updater (`updater/`) | Built, disabled |
-| Security audit | Not done |
 
-> Experimental testnet software. Unaudited. Do not use real funds.
+## Deployments
+
+### Gno.land Mainnet (`gnoland-1`)
+
+- Package (`/p/`): https://gno.land/p/g1faxqz4h5ydulcswfjpykka8umdemmcgj006slm/cribb
+- Realm (`/r/`): https://gno.land/r/g1faxqz4h5ydulcswfjpykka8umdemmcgj006slm/cribb
+
+### Gno.land Onyx Testnet (`onyx-1`)
+
+- Package (`/p/`): https://onyx.testnets.gno.land/p/g1faxqz4h5ydulcswfjpykka8umdemmcgj006slm/cribb
+- Realm (`/r/`): https://onyx.testnets.gno.land/r/g1faxqz4h5ydulcswfjpykka8umdemmcgj006slm/cribb
 
 ## The Problem
 
@@ -160,7 +169,7 @@ Cribb has progressed beyond a frontend mockup. Its contracts have been deployed 
 | Controlled oracle tests | 8 passed |
 | GnoSwap updater tests | 65 passed |
 
-**Manifest status:** `verify_manifest.py` and `verify_source_unchanged.py` currently report a mismatch against the frozen Stage B manifest. This is expected: `engine.gno` (the debt-free `withdrawCollateral` fix), `cribb_test.gno` and `fundsafety_test.gno` changed after the manifest was written (see `contracts/CHANGELOG.md`). The manifests have not been regenerated, so they do not attest to the deployed source.
+**Manifest status:** `verify_manifest.py` and `verify_source_unchanged.py` currently report a mismatch against the frozen manifest. This is expected: `engine.gno` (the debt-free `withdrawCollateral` fix), `cribb_test.gno` and `fundsafety_test.gno` changed after the manifest was written (see `contracts/CHANGELOG.md`). The manifests have not been regenerated, so they do not attest to the deployed source.
 
 ### Tested on-chain lifecycle
 
@@ -171,8 +180,6 @@ Cribb has progressed beyond a frontend mockup. Its contracts have been deployed 
 - GNOT borrowing.
 - Debt repayment.
 - Collateral withdrawal.
-
-These results demonstrate testnet functionality, not financial security or production readiness.
 
 ## Demo oracle
 
@@ -302,10 +309,6 @@ For deployment and Windows-specific instructions, see:
 
 ## Security and Known Limitations
 
-**Cribb is unaudited and is not safe for real funds.**
-
-The protocol is an experimental testnet implementation. A successful deployment and passing tests do not establish financial safety.
-
 Important limitations include:
 
 - **Oracle trust assumptions:** The demo oracle is fully admin-controlled, and the underlying reporter model carries trust and manipulation risks.
@@ -313,11 +316,8 @@ Important limitations include:
 - **Liquidation verification:** Liquidation behavior requires further dedicated testing.
 - **External token integration:** GRC20 registry and transfer behavior must be validated against the relevant deployed implementations.
 - **USD display:** USD values are mainnet GnoSwap reference prices, shown for information only.
-- **Production readiness:** Independent security auditing, additional adversarial testing, and operational safeguards are still required.
 
 Read `contracts/SECURITY_NOTES.md` before interacting with the protocol.
-
-**Do not use Cribb with real assets or on mainnet.**
 
 ## Roadmap
 
@@ -338,7 +338,6 @@ Cribb's long-term vision is to become a unified credit and liquidity layer for t
 | Planned | **Intent-based interactions:** Allow users to express financial goals, such as supplying liquidity, borrowing, or managing positions, through simplified intent-based workflows |
 | Planned | **Agentic DeFi actions:** Introduce user-authorized agents that can monitor positions, identify opportunities, and execute permitted actions such as supplying, repaying, or managing collateral |
 | Planned | External developer integrations, SDKs, and composable DeFi applications |
-| Planned | Independent security audit and production-readiness work |
 
 ### The long-term vision
 

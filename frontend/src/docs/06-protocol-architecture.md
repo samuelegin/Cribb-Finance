@@ -308,7 +308,7 @@ Users rely on their connected wallet to authorize transactions and protect their
 
 The frontend and RPC endpoint provide access to protocol data and transaction submission. Their availability does not independently establish the correctness of on-chain state.
 
-Cribb has not undergone an independent security audit. These trust assumptions should be considered before interacting with the testnet deployment.
+These trust assumptions should be considered before interacting with the testnet deployment.
 
 ## 6.15 Summary
 

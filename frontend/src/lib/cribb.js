@@ -23,7 +23,7 @@ async function read(net, k, params) {
   return a.parse(await qeval(net, exprFor(a, params), net.realm))
 }
 
-// Markets: MarketCount + MarketJSON per id (full config, totals, oracle). A Stage A realm has neither, so it falls
+// Markets: MarketCount + MarketJSON per id (full config, totals, oracle). An older realm build has neither, so it falls
 // back to the Render() overview whose fields are a strict subset.
 export async function fetchMarkets(net) {
   let count

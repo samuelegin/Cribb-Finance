@@ -8,7 +8,7 @@ Cribb Finance is designed around isolated lending markets, explicit risk paramet
 
 These mechanisms are intended to reduce risk, but they do not eliminate smart contract vulnerabilities, economic attacks, oracle failures, or other sources of loss.
 
-Cribb is experimental software targeting the Gno.land Onyx testnet. It has not undergone an independent security audit. The repository's own security notes (`contracts/SECURITY_NOTES.md`) are the detailed reference for the points summarised here.
+The repository's own security notes (`contracts/SECURITY_NOTES.md`) are the detailed reference for the points summarised here.
 
 ## 13.2 Current Security Status
 
@@ -46,7 +46,6 @@ Cribb remains under active development.
 
 Important limitations include:
 
-- No independent smart contract audit has been completed.
 - Liquidation behavior requires further dedicated verification.
 - Oracle availability and reporter trust remain security assumptions.
 - The administrator and reporter keys are single points of trust, with no timelock or multisig.
@@ -58,7 +57,6 @@ Important limitations include:
 - Frontend and wallet transaction flows require continued compatibility testing.
 - Economic and adversarial scenarios require broader testing.
 
-Users and integrators should treat the current deployment as experimental.
 
 ## 13.4 Oracle Trust Assumptions
 
@@ -96,7 +94,7 @@ The administrator cannot withdraw funds or alter positions, debt, supply, collat
 
 Liquidation is an essential risk-management mechanism for lending markets.
 
-Existing tests cover partial liquidation, the dust rule, rejection of healthy positions, insufficient collateral, the liquidation bounds invariant, liquidation through the entry points, and liquidation against a real GRC20 token. This is meaningful coverage, but not enough to consider liquidation sufficiently verified for production use.
+Existing tests cover partial liquidation, the dust rule, rejection of healthy positions, insufficient collateral, the liquidation bounds invariant, liquidation through the entry points, and liquidation against a real GRC20 token.
 
 Verification should still cover:
 
@@ -163,8 +161,6 @@ Avoid publicly disclosing exploitable details before the issue has been assessed
 
 ## 13.8 Security Review Checklist
 
-Before considering a production deployment, the following areas should be reviewed:
-
 - [ ] Access control and privileged operations, including administrator and reporter key management
 - [ ] Market creation and configuration validation
 - [ ] Supply, withdrawal, borrowing, and repayment accounting
@@ -183,27 +179,18 @@ Before considering a production deployment, the following areas should be review
 
 ## 13.9 Audit Roadmap
 
-An independent security review is planned as part of Cribb's progression toward production readiness.
-
 The intended process includes:
 
 1. Stabilizing core protocol functionality.
 2. Expanding unit, realm, integration, and adversarial tests.
 3. Completing dedicated liquidation and oracle verification.
 4. Preparing technical documentation and security assumptions.
-5. Commissioning an independent audit.
 6. Addressing identified issues and validating fixes.
-7. Conducting additional review before any mainnet deployment.
-
-An audit is planned, not completed.
 
 ## 13.10 Mainnet Readiness Requirements
 
-Cribb should not be considered ready for mainnet deployment until critical security and operational requirements have been addressed.
-
 These include:
 
-- Independent smart contract audit
 - Verified liquidation and bad-debt handling
 - Robust oracle failure and manipulation protections, including a decision on a verified price source
 - Comprehensive external token integration testing and a decision on a token allowlist
@@ -215,15 +202,7 @@ These include:
 - Documented incident response procedures
 - Resolution of critical and high-severity findings
 
-Mainnet readiness requires more than successful compilation or testnet transactions.
-
 ## 13.11 Security Disclaimer
-
-Cribb Finance is experimental software targeting Gno.land Onyx testnet.
-
-The protocol has not been independently audited and may contain vulnerabilities, implementation defects, or economic weaknesses.
-
-Do not deposit assets of real-world value or rely on the current deployment for financial activity.
 
 ---
 

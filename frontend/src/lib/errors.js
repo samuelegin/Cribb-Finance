@@ -1,7 +1,7 @@
 // Realm panics carry the realm's own message ("cribb: …", from tokens.gno / grc20_adapter.gno / pure package Errors).
 // We surface that text verbatim (it is already user-readable) and add a hint for the ones users can act on.
 const HINTS = {
-  'cribb: GRC20 registry adapter is not verified/implemented': 'This realm build has no GRC20 resolver wired in (a Stage A build). Collateral operations fail closed; a Stage B realm resolves tokens through the GRC20 registry.',
+  'cribb: GRC20 registry adapter is not verified/implemented': 'This realm build has no GRC20 resolver wired in Collateral operations fail closed; a realm with the adapter resolves tokens through the GRC20 registry.',
   'cribb: token transfer failed': 'The token refused the transfer. For a deposit: check that you approved the Cribb realm address for at least this amount on the token realm, and that your token balance covers it.',
   'cribb: invalid GRC20 registry key (expected gno.land/r/<path>.<SYMBOL>)': 'Use the GRC20 registry key: the token realm path, a dot, then the token symbol (for example gno.land/r/demo/defi/foo20.FOO).',
   'cribb: collateral token not registered': 'That key is not in the GRC20 registry (gno.land/r/nt/grc20reg/v0). The token realm must register itself first.',

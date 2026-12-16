@@ -155,7 +155,7 @@ Collateral tokens and the GRC20 registry sit outside Cribb's control.
 
 The administrator can add and remove reporters, pause and unpause markets, recover a tripped oracle and hand over the role. The exported administrator functions do not move user funds or set a price directly. Administrator actions can still affect users. Removing reporters can make a market's oracle unusable. Pausing blocks new supply, collateral deposits, collateral withdrawals and borrowing, but leaves repayment, supplier withdrawals and liquidation available.
 
-Cribb has not undergone an independent security audit. Passing development tests does not show the protocol is free of vulnerabilities.
+Passing development tests does not show the protocol is free of vulnerabilities.
 
 ## 9.8 Liquidation Mechanics
 
@@ -226,14 +226,12 @@ Each market has its own risk configuration. The protocol enforces hard limits at
 
 The threshold and bonus must also satisfy: threshold × (10,000 + bonus) must not exceed 10,000². These limits stop clearly unsafe settings. They do not make any particular setting safe.
 
-Choose parameters from the collateral's volatility, liquidity and oracle quality. Do not copy values from test fixtures or demonstrations into production. No single configuration suits every asset. Parameters are fixed when the market is created.
+Choose parameters from the collateral's volatility, liquidity and oracle quality. No single configuration suits every asset. Parameters are fixed when the market is created.
 
 ## 9.11 Current Limitations
 
-Cribb is experimental and under active development. Important limitations include:
+Cribb is under active development. Important limitations include:
 
-- Deployment is limited to the Gno.land Onyx testnet.
-- The protocol has not had an independent security audit.
 - The oracle is reporter-based, with a single administrator controlling the reporter registry.
 - GnoSwap integration is planned, not live.
 - Liquidation behaviour needs further dedicated verification, and there is no liquidation preview.
@@ -242,7 +240,6 @@ Cribb is experimental and under active development. Important limitations includ
 - Market liquidity depends on suppliers taking part.
 - Frontend and wallet transaction flows need continued testing against a live wallet.
 - Market parameters cannot be changed after creation.
-- Testnet verification does not show production security.
 
 Consider these limitations before interacting with any market.
 
@@ -284,10 +281,6 @@ Before launching a market, consider:
 ## 9.13 Security and Risk Disclaimer
 
 Cribb's risk controls are meant to reduce exposure to known lending risks. They do not remove smart contract vulnerabilities, oracle failures, market manipulation, liquidity shortages or unexpected network behaviour.
-
-Cribb is deployed on the Gno.land Onyx testnet and has not had an independent security audit.
-
-Do not deposit real funds or treat testnet behaviour as evidence of production readiness.
 
 ## 9.14 Summary
 

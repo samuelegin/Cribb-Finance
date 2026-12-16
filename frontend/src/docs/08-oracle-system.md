@@ -242,9 +242,6 @@ These mechanisms support the protocol's risk calculations but add availability a
 
 GnoSwap integration is planned as a future improvement. Until it is implemented and verified, evaluate each market against the limits of the reporter-based system.
 
-Cribb remains experimental software on the Gno.land Onyx testnet and has not undergone an independent security audit.
-
-
 ## Automated oracle updater (experimental, not yet deployed)
 
 An off-chain cron job in `updater/` can submit GnoSwap ORACLE-grade TWAP prices through the existing reporter mechanism. It sends nothing by default, uses mainnet GnoSwap data as a reference, and cannot verify the observation time of a price. On-chain oracle rules are unchanged. See `updater/README.md`.

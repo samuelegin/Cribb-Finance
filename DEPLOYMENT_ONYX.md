@@ -1,9 +1,8 @@
 # Cribb Finance — Onyx testnet deployment (preflight + runbook)
 
-> **TESTNET ONLY. UNAUDITED. NOT PRODUCTION READY. NOT SAFE FOR REAL FUNDS.**
+> **TESTNET ONLY.
 > Nothing in this file has been executed against Onyx. No transaction has been broadcast.
-> A successful testnet deployment or test call is **not** evidence of financial safety.
-> Never deploy this build to mainnet (`gnoland-1`). Never paste a private key or mnemonic anywhere.
+> Never paste a private key or mnemonic anywhere.
 
 ## 0. Oracle decision (deliberately deferred)
 
@@ -85,7 +84,6 @@ gnokey list
 ```
 
 - **Never** run `gnokey export`, never paste a mnemonic into any chat, file or ticket. You will type the key's password locally when `gnokey` asks.
-- If this is a throwaway testnet key, do not reuse its mnemonic for real funds.
 
 ## 4. Faucet funding and balance verification
 
@@ -362,7 +360,6 @@ Expect `1`. A failure such as `cribb: invalid GRC20 registry key`, a not-registe
 
 ## 13. Things this runbook does not claim
 
-- It does not claim the oracle is secure, the contracts are audited, or Cribb is safe for real funds.
 - It does not claim Onyx has the registry API the adapter needs: that is gate 5.6.
 - It does not claim the Gno tests were re-run in the environment that prepared it (no Gno toolchain was available there); that is gate 5.2 on your machine.
 - The Windows results (96/96 manifest, pure tests, realm 60 PASS, static checks, mutations) were **reported by the owner**; their raw output is not part of this package.

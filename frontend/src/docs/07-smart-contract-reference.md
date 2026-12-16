@@ -19,7 +19,7 @@ The realm exposes `RealmAddress()`, which returns the realm's own address. Use i
 
 The namespace `g1faxqz4h5ydulcswfjpykka8umdemmcgj006slm` is the namespace owner's address. It is also the initial protocol administrator (see Access Control).
 
-**Network warning:** These deployment details refer to the Onyx testnet. They should not be interpreted as mainnet deployment information.
+**Network warning:** These deployment details refer to the Onyx testnet.
 
 ## 7.2 Pure Package Reference
 
@@ -457,10 +457,7 @@ Developers integrating with Cribb should:
 
 ## 7.15 Deployment and Security Disclaimer
 
-Cribb is experimental software deployed on the Gno.land Onyx testnet.
-
 This reference describes the current source. It is not a security certification.
 
-The protocol has not undergone an independent security audit. Liquidation behaviour and certain wallet transaction flows require further verification. The GRC20 registry integration was tested locally and its behaviour against the registry deployed on Onyx should be confirmed before relying on it. The oracle depends on trusted reporters.
+Liquidation behaviour and certain wallet transaction flows require further verification. The GRC20 registry integration was tested locally and its behaviour against the registry deployed on Onyx should be confirmed before relying on it. The oracle depends on trusted reporters.
 
-Do not use real funds or treat the testnet deployment as production-ready.

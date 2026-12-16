@@ -11,7 +11,7 @@ Before interacting with Cribb Finance, make sure you have:
 - A supported, registered GRC20 token if you intend to create a market or deposit collateral.
 - The correct collateral token path and its required decimal precision.
 
-Cribb is currently an experimental testnet application. Use testnet assets only. Never use a wallet containing funds you cannot afford to lose.
+Use testnet assets only. Never use a wallet containing funds you cannot afford to lose.
 
 ## 4.2 Connecting Your Adena Wallet
 
@@ -442,8 +442,6 @@ Before submitting any transaction:
 - Keep enough GNOT available for transaction fees.
 - Never share your wallet recovery phrase or private key.
 
-Cribb is experimental and unaudited. Do not deposit real funds or rely on the protocol for financial activity.
-
 ## 4.16 Summary
 
 The main user workflows in Cribb are:
@@ -457,6 +455,6 @@ The main user workflows in Cribb are:
 
 Every state-changing operation requires careful review and wallet authorization. Users should monitor their positions and understand the risks of collateral volatility, oracle failures, liquidity constraints, and smart contract execution.
 
-Cribb is currently deployed on Gno.land Onyx testnet for experimentation and development. It is not audited, is not production-ready, and is not safe for real funds.
+Cribb is currently deployed on Gno.land Onyx testnet for experimentation and development.
 
 Related reading: [Protocol Concepts], [Market Creation Guide], [Oracle System] and [Risk Framework].

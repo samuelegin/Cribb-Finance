@@ -1,4 +1,4 @@
-// Ties src/lib/abi.js to the Stage B realm source shipped in ../contracts. If the realm's exports change this test
+// Ties src/lib/abi.js to the realm source shipped in ../contracts. If the realm's exports change this test
 // fails instead of the UI silently calling a wrong function.
 import test from 'node:test'
 import assert from 'node:assert/strict'

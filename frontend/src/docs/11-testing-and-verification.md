@@ -17,7 +17,7 @@ Testing is organized around several areas:
 - Production build verification.
 - Onyx testnet transaction flows.
 
-Passing tests provides evidence that specific behaviours work under the tested conditions. It does not prove that the protocol is free of vulnerabilities or safe for production use.
+Passing tests provides evidence that specific behaviours work under the tested conditions.
 
 ## 11.2 Development Environment
 
@@ -181,8 +181,6 @@ The intended lifecycle includes:
 
 This provides evidence that the tested lending operations can interact with the deployed realm under the conditions exercised.
 
-Testnet verification is not equivalent to a formal security audit or exhaustive economic testing.
-
 It does not establish that the protocol will behave safely under all market conditions, adversarial inputs, high utilization, oracle failures, or network disruptions.
 
 ## 11.10 Known Test Coverage Gaps
@@ -263,8 +261,6 @@ These are development verification results reported for the project. They should
 
 Testing is an important part of protocol development, but it is not a substitute for independent security review.
 
-Cribb has not undergone an independent security audit.
-
 The reported test results do not guarantee protection against:
 
 - Smart contract vulnerabilities.
@@ -274,10 +270,6 @@ The reported test results do not guarantee protection against:
 - Economic attacks.
 - Network-level failures.
 - Unanticipated interactions between markets and users.
-
-Cribb remains experimental software deployed on Gno.land Onyx testnet.
-
-Do not use real funds or treat the current verification results as evidence of production readiness.
 
 ## 11.14 Summary
 

@@ -21,7 +21,6 @@ The table below separates what exists in the source code today from what does no
 | GRC20 collateral adapter and JSON read-only views | Implemented |
 | Frontend with Adena wallet, market list, market creation and market pages | Implemented |
 | GnoSwap integration, token launch, intents, agents, SDK | No code exists; all are planned |
-| Independent audit | Not completed |
 
 Cribb remains under active development. Roadmap items represent planned improvements, not necessarily completed or currently available features.
 
@@ -102,8 +101,6 @@ Planned work includes:
 - Expanded bad-debt scenario testing
 - A read-only view that previews the collateral a liquidator would receive, so `minCollateralOut` can be set meaningfully instead of 0
 - Handling for positions whose remaining collateral is worth too little to liquidate
-
-Liquidation improvements will be treated as a security priority before any production deployment.
 
 ## 14.6 Unified Token Launch and Liquidity
 
@@ -186,19 +183,16 @@ The objective is to make Cribb easier to integrate into wallets, dashboards, ana
 
 ## 14.11 Independent Audit
 
-Independent security review is a prerequisite in Cribb's path toward production readiness.
-
 Planned work includes:
 
 - Expanding security-focused tests
 - Completing liquidation verification
 - Reviewing oracle assumptions
 - Reviewing market accounting and isolation
-- Commissioning an independent audit
 - Resolving identified vulnerabilities
 - Revalidating critical fixes
 
-An independent audit has not yet been completed. Planned items should be read as direction, not as commitments with dates.
+Planned items should be read as direction, not as commitments with dates.
 
 ## 14.12 Long-Term Vision
 

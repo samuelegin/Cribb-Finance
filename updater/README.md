@@ -2,7 +2,7 @@
 
 > **Demo note:** the demo deployment uses `../controlled-oracle/` instead. This updater is kept unchanged and is not scheduled.
 
-> **Status:** Native Onyx GnoSwap TWAP reader implemented and tested. Automated price publication is disabled. This is not an operational production oracle service.
+> **Status:** Native Onyx GnoSwap TWAP reader implemented and tested. Automated price publication is disabled.
 
 ## 1. Purpose
 
@@ -30,7 +30,6 @@ The implementation and tests do not establish that this flow is currently runnin
 - Configured assets: all disabled.
 - Live price publication: not enabled.
 - Continuous scheduled operation: not established.
-- Production readiness: not established.
 
 The updater must remain in shadow/disabled mode unless a deliberate, separately reviewed activation decision is made.
 
@@ -162,8 +161,3 @@ The updater accepts three chain ids: `onyx-1`, `gnoland-1` and `dev` (local). **
 
 **Never automatic.** No code path sets `enabled: true`, changes `DRY_RUN`, writes the authorization variable, enables the Railway cron, or changes Railway variables. Those are operator actions.
 
-## 11. Safety statement
-
-This updater is experimental infrastructure for a testnet lending protocol. It is not an independently audited oracle, does not guarantee market-price accuracy and is not currently established as a live publishing service.
-
-Do not use it to support real-funds lending or represent its current test results as proof of production reliability.

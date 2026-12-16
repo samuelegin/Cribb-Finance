@@ -335,8 +335,6 @@ Applications integrating with Cribb should:
 - Verify exported functions against the deployed source.
 - Test on Onyx before relying on an integration.
 
-Cribb is experimental testnet software and has not undergone an independent security audit.
-
 ## 10.15 Summary
 
 Cribb exposes read-only market, position and oracle views and a set of exported lending functions through its Gno.land realm.

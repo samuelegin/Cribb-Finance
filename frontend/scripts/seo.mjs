@@ -88,7 +88,7 @@ function page(s, idx) {
 ${toHtml(md)}
 <div class="pn"><span>${prev ? `<a href="/docs/${prev.slug}/">← ${prev.n} — ${esc(prev.title)}</a>` : ''}</span><span>${next ? `<a href="/docs/${next.slug}/">${next.n} — ${esc(next.title)} →</a>` : ''}</span></div>
 <p><a class="cta" href="/#/docs/${s.slug}">Open the interactive docs</a></p></main>
-<footer><div class="wrap">Cribb Finance is experimental, unaudited testnet software on Gno.land Onyx. Do not use real funds.</div></footer></body></html>`
+<footer><div class="wrap">Cribb Finance: permissionless, isolated lending markets on Gno.land.</div></footer></body></html>`
 }
 
 function indexPage() {
@@ -99,7 +99,7 @@ function indexPage() {
 <meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(desc)}"><meta property="og:url" content="${url('/docs/')}"><meta property="og:image" content="${url('/images/hero/hero-1280.webp')}"><style>${CSS}</style></head>
 <body><header><div class="wrap bar"><a class="brand" href="/">Cribb</a><span><a href="/#/docs">Interactive docs</a> · <a href="${GITHUB}" rel="noopener">GitHub</a></span></div></header>
 <main class="wrap"><h1>Cribb Finance Documentation</h1><p>${esc(desc)}</p><nav class="all" aria-label="Documentation"><ul>${live.map(s => `<li><a href="/docs/${s.slug}/">${s.n} — ${esc(s.title)}</a></li>`).join('')}</ul></nav></main>
-<footer><div class="wrap">Experimental, unaudited testnet software. Do not use real funds.</div></footer></body></html>`
+<footer><div class="wrap">Cribb Finance: permissionless, isolated lending markets on Gno.land.</div></footer></body></html>`
 }
 
 for (const [i, s] of live.entries()) { const d = join(dist, 'docs', s.slug); mkdirSync(d, { recursive: true }); writeFileSync(join(d, 'index.html'), page(s, i)) }

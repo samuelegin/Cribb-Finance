@@ -307,8 +307,6 @@ A process should exist for investigating reported bugs and communicating known i
 
 Contract changes and integrations should be reviewed carefully, especially when they affect accounting, access control, oracle validation, collateral handling, or liquidation.
 
-Cribb remains unaudited experimental testnet software.
-
 ## 12.10 Windows Setup Guide
 
 Cribb can be developed on Windows without requiring Docker.
@@ -423,8 +421,6 @@ Cribb's deployment architecture separates Gno.land smart contract deployment fro
 The pure package and persistent realm provide the on-chain lending infrastructure, while the React and Vite frontend provides the user-facing application.
 
 Reliable deployment requires correct network configuration, contract verification, wallet integration, frontend build checks, and continued operational monitoring.
-
-The current deployment targets Gno.land Onyx testnet and should be treated as experimental rather than production-ready.
 
 ## Automated oracle updater (experimental, not yet deployed)
 

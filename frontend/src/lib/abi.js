@@ -1,5 +1,5 @@
 // ─────────────────────────────────────────────────────────────────────────────
-// REALM ABI MAP — bound to the Stage B realm (r/g1faxqz…/cribb: actions.gno, market_args.gno, views.gno,
+// REALM ABI MAP — bound to the current realm (r/g1faxqz…/cribb: actions.gno, market_args.gno, views.gno,
 // render.gno). Every func name, argument order/kind and payable behaviour below is asserted against that source by
 // tests/abi-vs-realm.test.mjs. MsgCall args are strings; uint64 -> decimal string, address -> bech32 string.
 // Reads go through `vm/qeval`: `kinds` says how each argument is written in the expression (u64 numeric literal,
@@ -15,7 +15,7 @@ const s = x => String(x)
 
 export const ABI = {
   // ── reads (no `cur realm`, no coins) ──
-  markets:      { func: 'Render',       kinds: ['string'], args: () => [''], parse: parseRender },            // legacy overview (Stage A compatible)
+  markets:      { func: 'Render',       kinds: ['string'], args: () => [''], parse: parseRender },            // legacy overview
   marketCount:  { func: 'MarketCount',  kinds: [],         args: () => [],   parse: parseQevalInt },
   market:       { func: 'MarketJSON',   kinds: ['u64', 'u64'],         args: p => [p.marketId, p.asOf],         parse: raw => parseMarketView(parseQevalString(raw)) },
   position:     { func: 'PositionJSON', kinds: ['u64', 'addr', 'u64'], args: p => [p.marketId, p.user, p.asOf], parse: raw => parsePositionView(parseQevalString(raw)) },
@@ -38,7 +38,7 @@ export const ABI = {
   liquidate:          { func: 'Liquidate',          args: p => [s(p.marketId), p.borrower, s(p.minCollateralOut)], send: p => p.amount }, // payable, permissionless
 }
 
-// Remaining, EXACT gaps. (Stage A's G1–G5 are closed by Stage B: getters, CreateMarketSimple, GRC20 adapter.)
+// Remaining, EXACT gaps. (G1–G5 are closed: getters, CreateMarketSimple, GRC20 adapter.)
 export const GAPS = {
   liquidationGuard: 'The realm has no view that previews a liquidation (collateral seized for a given repay), so minCollateralOut cannot be computed client-side and is sent as 0 after the user acknowledges it. The realm still enforces health, close factor and solvency.',
   grc20Convention: 'Approve and balance reads call the collateral token realm\'s own Approve(spender, amount) / BalanceOf(owner) entry points (the upstream foo20 convention). GRC20 has no registry-level approve for users, and a token realm that names or shapes these differently cannot be approved from this app.',

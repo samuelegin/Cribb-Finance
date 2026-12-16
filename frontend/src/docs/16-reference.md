@@ -54,7 +54,7 @@ Cribb is a permissionless lending protocol for Gno.land. It allows users to crea
 
 ### What network does Cribb currently use?
 
-Cribb targets the Gno.land Onyx testnet, where the project owner reports a testnet deployment. It is not available on mainnet.
+Cribb targets the Gno.land Onyx testnet, where the project owner reports a testnet deployment.
 
 ### Which asset is used for lending?
 
@@ -86,15 +86,7 @@ Borrowing capacity depends on collateral value, the market's maximum LTV, oracle
 
 ### What happens when a position becomes undercollateralized?
 
-The protocol's liquidation mechanism is intended to address positions that fall below the required collateral threshold. However, liquidation behavior requires further dedicated verification and should not be treated as production-proven.
-
-### Is Cribb audited?
-
-No independent security audit has been completed.
-
-### Is Cribb safe for real funds?
-
-No. Cribb is experimental testnet software. Users should not deposit assets of real-world value.
+The protocol's liquidation mechanism is intended to address positions that fall below the required collateral threshold.
 
 ### Is GnoSwap integrated?
 

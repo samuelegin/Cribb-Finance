@@ -142,7 +142,7 @@ When a position becomes liquidatable, the protocol's liquidation operation can r
 
 The liquidation bonus is an incentive parameter intended to compensate liquidators for taking on the work and risk of liquidating an unhealthy position.
 
-Cribb's implementation includes liquidation logic and development tests for partial liquidation, liquidation bounds, insufficient collateral, and related scenarios. These tests are not a substitute for an independent security review or proof of production readiness. Liquidation behavior remains an area requiring further verification.
+Cribb's implementation includes liquidation logic and development tests for partial liquidation, liquidation bounds, insufficient collateral, and related scenarios. Liquidation behavior remains an area requiring further verification.
 
 ## 3.8 Interest Rate Model
 
@@ -235,8 +235,6 @@ The current configuration includes:
 
 All BPS values use a denominator of 10,000. These settings are supplied during market creation and are not universal constants shared by every market.
 
-The values shown in development fixtures and deployment examples are test configuration values, not recommended production settings.
-
 Market creators should understand the consequences of their configuration. A permissive LTV, an unsuitable liquidation threshold, or an unreliable collateral oracle can expose lenders and borrowers to significant losses.
 
 ## 3.13 Putting the Concepts Together
@@ -273,7 +271,6 @@ The protocol's current implementation includes market-specific risk configuratio
 
 Development tests cover important accounting and risk scenarios, including interest accrual, partial repayment, withdrawal constraints, partial liquidation, bad debt, reserve absorption, and cross-market isolation.
 
-These capabilities should be understood in the context of the current experimental Onyx testnet deployment. They do not establish that the protocol has been independently audited or is ready for real funds.
 
 For implementation-level details, consult:
 
@@ -289,4 +286,3 @@ Cribb combines isolated GNOT lending markets with GRC20 collateral, share-based 
 
 Understanding these concepts is essential before supplying liquidity, creating a market, or borrowing GNOT.
 
-Cribb is experimental software deployed on Gno.land Onyx testnet. Users should not treat testnet functionality, development tests, or configured risk parameters as evidence of audited security or guaranteed financial outcomes.

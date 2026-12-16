@@ -1,8 +1,8 @@
 # Cribb Finance — Frontend
 
-Cribb Finance is an isolated lending protocol interface for Gno.land. This frontend connects to the deployed Cribb realm on the Onyx testnet.
+Cribb Finance is an isolated lending protocol interface for Gno.land. This frontend connects to the deployed Cribb realm on Gno Mainnet and the Onyx testnet.
 
-> **Status:** Testnet application. Unaudited. Not production-ready. Not safe for real funds.
+> **Status:** Live on Gno Mainnet and the Onyx testnet.
 
 ## Network configuration
 
@@ -55,6 +55,6 @@ The deployed realm still runs the previous contract code. Do not assume the fron
 
 ## Safety
 
-This is an experimental testnet interface. Testnet interactions and local frontend tests do not establish protocol safety. Do not use real funds.
+
 
 For contract security and deployment details, see `../contracts/SECURITY_NOTES.md` and `../contracts/DEPLOYMENT_ONYX.md`.

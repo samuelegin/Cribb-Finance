@@ -26,7 +26,8 @@ export function loadConfig(env = process.env, read = p => readFileSync(p, 'utf8'
   })
   if (new Set(markets.map(m => m.marketId)).size !== markets.length) throw new Error('Duplicate marketId')
   const chainId = need('CHAIN_ID')
-  if (!['onyx-1', 'dev'].includes(chainId)) throw new Error('Testnet only: CHAIN_ID must be onyx-1 (or dev)')
+  const mainnetOptIn = chainId === 'gnoland-1' && env.ALLOW_MAINNET_ORACLE === 'true'
+  if (!['onyx-1', 'dev'].includes(chainId) && !mainnetOptIn) throw new Error('Testnet only: CHAIN_ID must be onyx-1 (or dev). For gnoland-1 set ALLOW_MAINNET_ORACLE=true explicitly.')
   const dryRun = env.DRY_RUN !== 'false'
   return {
     markets, chainId, dryRun,

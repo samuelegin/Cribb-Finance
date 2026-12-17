@@ -50,3 +50,9 @@ test('wobble stays within bounds', () => {
     assert.ok(p >= 1_990_000_000_000n && p <= 2_010_000_000_000n, String(p))
   }
 })
+
+test('config: gnoland-1 is accepted only with the explicit ALLOW_MAINNET_ORACLE=true opt-in', () => {
+  const e = { ...ENV, CHAIN_ID: 'gnoland-1' }
+  assert.throws(() => loadConfig(e, () => file), /Testnet only/)
+  assert.equal(loadConfig({ ...e, ALLOW_MAINNET_ORACLE: 'true' }, () => file).chainId, 'gnoland-1')
+})

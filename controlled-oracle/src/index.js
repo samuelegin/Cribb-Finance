@@ -35,6 +35,7 @@ try {
     signer = await makeSigner({
       chainId: cfg.chainId,
       dryRun: cfg.dryRun,
+      mainnetSigningAuthorized: cfg.mainnetSigningAuthorized,
       mnemonic: cfg.mnemonic,
       rpcUrl: cfg.rpcUrl,
       realm: cfg.realm,

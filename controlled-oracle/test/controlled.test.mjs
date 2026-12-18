@@ -56,3 +56,10 @@ test('config: gnoland-1 is accepted only with the explicit ALLOW_MAINNET_ORACLE=
   assert.throws(() => loadConfig(e, () => file), /Testnet only/)
   assert.equal(loadConfig({ ...e, ALLOW_MAINNET_ORACLE: 'true' }, () => file).chainId, 'gnoland-1')
 })
+
+test('config: live signing on gnoland-1 needs the exact MAINNET_SIGNING_AUTHORIZATION phrase', () => {
+  const e = { ...ENV, CHAIN_ID: 'gnoland-1', ALLOW_MAINNET_ORACLE: 'true', DRY_RUN: 'false', REPORTER_MNEMONIC: 'x' }
+  assert.throws(() => loadConfig(e, () => file), /MAINNET_SIGNING_AUTHORIZATION=authorize-mainnet-signing:gnoland-1:/)
+  const phrase = `authorize-mainnet-signing:gnoland-1:${e.REPORTER_ADDRESS}:${e.REALM}`
+  assert.equal(loadConfig({ ...e, MAINNET_SIGNING_AUTHORIZATION: phrase }, () => file).mainnetSigningAuthorized, true)
+})

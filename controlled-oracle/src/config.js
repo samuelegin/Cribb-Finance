@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs'
+import { mainnetAuthorizationPhrase } from '../../updater/src/authorize.js'
 
 const U64_MAX = 18446744073709551615n
 
@@ -29,8 +30,14 @@ export function loadConfig(env = process.env, read = p => readFileSync(p, 'utf8'
   const mainnetOptIn = chainId === 'gnoland-1' && env.ALLOW_MAINNET_ORACLE === 'true'
   if (!['onyx-1', 'dev'].includes(chainId) && !mainnetOptIn) throw new Error('Testnet only: CHAIN_ID must be onyx-1 (or dev). For gnoland-1 set ALLOW_MAINNET_ORACLE=true explicitly.')
   const dryRun = env.DRY_RUN !== 'false'
+  let mainnetSigningAuthorized = false
+  if (chainId === 'gnoland-1' && !dryRun) {
+    const phrase = mainnetAuthorizationPhrase(need('REPORTER_ADDRESS'), need('REALM'))
+    if (env.MAINNET_SIGNING_AUTHORIZATION !== phrase) throw new Error(`DRY_RUN=false on gnoland-1 requires MAINNET_SIGNING_AUTHORIZATION=${phrase}`)
+    mainnetSigningAuthorized = true
+  }
   return {
-    markets, chainId, dryRun,
+    markets, chainId, dryRun, mainnetSigningAuthorized,
     rpcUrl: need('RPC_URL'), realm: need('REALM'), reporter: need('REPORTER_ADDRESS'),
     mnemonic: dryRun ? '' : need('REPORTER_MNEMONIC'),
     maxBlockAgeSec: int('MAX_BLOCK_AGE_SECONDS', 120),

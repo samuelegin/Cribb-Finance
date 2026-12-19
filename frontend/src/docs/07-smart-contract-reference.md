@@ -146,7 +146,7 @@ The realm rejects the call if:
 - `minOracleQuorum` is 0 or greater than 32 (`cribb: invalid oracle quorum`).
 - The token is not in the registry (`cribb: collateral token not registered`).
 - The token's decimals differ from `collateralDecimals` (`cribb: token decimals do not match market config`).
-- A market for this collateral token already exists (`cribb: a market for this collateral token already exists`). The realm allows one market per collateral token key.
+- A market with the same collateral token and identical parameters already exists (`cribb: a market with the same collateral token and parameters already exists`). The same token may have several markets when any parameter or the oracle quorum differs.
 
 Market creation attaches no coins and supplies no liquidity. IDs are assigned in sequence. After creation, an oracle price must be reported before anyone can borrow.
 
@@ -373,7 +373,7 @@ An entry point that fails panics with a message beginning `cribb:`. The VM rever
 | Message | Typical cause |
 |---|---|
 | `cribb: invalid oracle quorum` | Quorum is 0 or above 32 |
-| `cribb: a market for this collateral token already exists` | A market already exists for this token key |
+| `cribb: a market with the same collateral token and parameters already exists` | A market with this token key, identical parameters and the same quorum already exists |
 | `cribb: collateral token not registered` | The key is not in the GRC20 registry |
 | `cribb: token decimals do not match market config` | `collateralDecimals` differs from the token |
 | `cribb: invalid GRC20 registry key (expected gno.land/r/<path>.<SYMBOL>)` | The key is malformed |

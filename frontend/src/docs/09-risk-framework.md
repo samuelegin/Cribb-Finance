@@ -35,7 +35,7 @@ Each Cribb market keeps its own accounting and configuration for its collateral 
 - Oracle state (last accepted price and tripped flag).
 - Pause status and bad-debt record.
 
-The realm allows one market per collateral token key, so a given collateral asset has a single market.
+The realm allows several markets for the same collateral token key, as long as their risk parameters and oracle quorum differ. A market whose token and parameters are identical to an existing market is rejected.
 
 Isolation means one market's liquidity, collateral and bad debt are not pooled with another's. A market using one GRC20 asset does not draw on another market's GNOT or collateral.
 

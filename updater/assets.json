@@ -66,6 +66,8 @@
         "lookbackSec": 1800,
         "maxNewestAgeSec": null,
         "minPoolLiquidity": null,
+        "_minHarmonicMeanLiquidityNote": "Floor for OracleConsult historical harmonic mean liquidity over lookbackSec (raw pool liquidity L, same unit as GetLiquidity but a different quantity). Separate from minPoolLiquidity (current liquidity). Unset until a human has chosen it from observed data; do not copy minPoolLiquidity.",
+        "minHarmonicMeanLiquidity": null,
         "maxSpotDivergenceTicks": null,
         "policy": {
           "meaning": null,

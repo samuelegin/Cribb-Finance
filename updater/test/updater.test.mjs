@@ -152,7 +152,7 @@ test('shipped assets.json enables nothing and loads as IDLE, never as a running 
   assert.ok(f.assets.length >= 1); assert.equal(f.assets.every(a => a.enabled === false), true)
   // the on-chain TWAP template ships disabled and with no thresholds or market filled in: every value is a human decision
   const tw = f.assets.find(a => a.source === 'onchain-twap')
-  assert.ok(tw && tw.enabled === false && tw.marketId === null && tw.pool.minPoolLiquidity === null && tw.pool.maxSpotDivergenceTicks === null && tw.pool.policy.evidence === null)
+  assert.ok(tw && tw.enabled === false && tw.marketId === null && tw.pool.minPoolLiquidity === null && tw.pool.minHarmonicMeanLiquidity === null && tw.pool.maxSpotDivergenceTicks === null && tw.pool.policy.evidence === null)
   assert.equal(f.quote.minLiquidity, null) // still unpopulated
   assert.deepEqual(loadConfig({ CHAIN_ID: 'onyx-1', RPC_URL: 'u', REALM: 'r', REPORTER_ADDRESS: 'g1', ACCEPT_MAINNET_REFERENCE: 'true' }), IDLE)
 })

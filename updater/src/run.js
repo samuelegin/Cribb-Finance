@@ -30,7 +30,7 @@ export async function run({ cfg, chain, signer, http, log, now = Date.now, apiUr
         const pl = asset.pool
         // Chain time, not the local clock, so coverage is judged against the same clock the pool realm uses.
         const snap = await chain.poolSnapshot(pl, { nowSec: Math.floor(blockTime / 1000), lookbackSec: pl.lookbackSec })
-        twap = evaluateTwap(snap, { lookbackSec: pl.lookbackSec, maxNewestAgeSec: pl.maxNewestAgeSec, minPoolLiquidity: BigInt(pl.minPoolLiquidity), maxSpotDivergenceTicks: pl.maxSpotDivergenceTicks, token1Decimals: Number(market.cfg.collateralDecimals) })
+        twap = evaluateTwap(snap, { lookbackSec: pl.lookbackSec, maxNewestAgeSec: pl.maxNewestAgeSec, minPoolLiquidity: BigInt(pl.minPoolLiquidity), minHarmonicMeanLiquidity: BigInt(pl.minHarmonicMeanLiquidity), maxSpotDivergenceTicks: pl.maxSpotDivergenceTicks, token1Decimals: Number(market.cfg.collateralDecimals) })
       }
       const d = evaluate({ asset, quote: cfg.quote, prices, twap, market, oracle, height, reporter, cfg, now: now() })
       sum.accepted++

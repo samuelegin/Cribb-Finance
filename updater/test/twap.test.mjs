@@ -14,8 +14,8 @@ const NOW = 1796894082, LOOK = 1800, MAXAGE = 900
 const obs = (index, timestamp, c = 0n, initialized = true) => ({ index, timestamp, tickCumulative: c, initialized })
 const unusedSlots = from => Array.from({ length: 100 - from }, (_, i) => obs(from + i, 1, 0n, false)) // GnoSwap grow(): timestamp 1, uninitialized
 const FIX = () => [obs(0, 1796880000), obs(1, 1796889369), obs(2, 1796893774), ...unusedSlots(3)]
-const snap = (o = {}) => ({ nowSec: NOW, spotTick: 13826, index: 2, cardinality: 100, observations: FIX(), cumulatives: [54974148580n, 54999035380n], consultTick: 13826, liquidity: 5000000n, ...o })
-const P = { lookbackSec: LOOK, maxNewestAgeSec: MAXAGE, minPoolLiquidity: 1000n, maxSpotDivergenceTicks: 50, token1Decimals: 6 }
+const snap = (o = {}) => ({ nowSec: NOW, spotTick: 13826, index: 2, cardinality: 100, observations: FIX(), cumulatives: [54974148580n, 54999035380n], consultTick: 13826, liquidity: 5000000n, harmonicMeanLiquidity: 4000000n, ...o })
+const P = { lookbackSec: LOOK, maxNewestAgeSec: MAXAGE, minPoolLiquidity: 1000n, minHarmonicMeanLiquidity: 2000n, maxSpotDivergenceTicks: 50, token1Decimals: 6 }
 const rejects = (code, s, p = P) => assert.throws(() => evaluateTwap(s, p), e => e.code === code, code)
 
 test('valid historical coverage on the verified Dec 10 observations', () => {
@@ -120,15 +120,99 @@ test('insufficient pool liquidity and spot divergence are rejected', () => {
   rejects('INSUFFICIENT_POOL_LIQUIDITY', snap({ liquidity: 999n }))
   rejects('INSUFFICIENT_POOL_LIQUIDITY', snap({ liquidity: 0n }))
   rejects('INSUFFICIENT_POOL_LIQUIDITY', snap({ liquidity: 5000000 })) // not a BigInt
-  assert.equal(evaluateTwap(snap({ liquidity: 1000n }), P).liquidity, '1000') // floor is inclusive
+  assert.equal(evaluateTwap(snap({ liquidity: 1000n }), P).currentLiquidity, '1000') // floor is inclusive
   rejects('TWAP_SPOT_DIVERGENCE', snap({ spotTick: 13826 + 51 }))
   assert.equal(evaluateTwap(snap({ spotTick: 13826 - 50 }), P).tick, 13826)
   assert.throws(() => evaluateTwap(snap(), { ...P, minPoolLiquidity: 0n }), e => e.code === 'BAD_PARAMETER')
 })
 
+test('harmonic mean liquidity: floor is inclusive, below it is rejected, result carries both liquidity figures by unambiguous name', () => {
+  const r = evaluateTwap(snap({ harmonicMeanLiquidity: 2000n }), P) // exactly at the floor
+  assert.deepEqual([r.currentLiquidity, r.harmonicMeanLiquidity], ['5000000', '2000'])
+  assert.equal('liquidity' in r, false) // the ambiguous legacy name is gone
+  rejects('INSUFFICIENT_HARMONIC_MEAN_LIQUIDITY', snap({ harmonicMeanLiquidity: 1999n }))
+  rejects('INSUFFICIENT_HARMONIC_MEAN_LIQUIDITY', snap({ harmonicMeanLiquidity: 1n }))
+})
+
+test('harmonic mean liquidity: missing, zero, negative or malformed values are rejected as invalid data', () => {
+  for (const v of [undefined, null, 0n, -1n, -2000n, 4000000, '4000000', 4e6, NaN, {}]) rejects('INVALID_HARMONIC_MEAN_LIQUIDITY', snap({ harmonicMeanLiquidity: v }))
+  const noHml = snap(); delete noHml.harmonicMeanLiquidity
+  rejects('INVALID_HARMONIC_MEAN_LIQUIDITY', noHml)
+  // the threshold itself must be a positive BigInt: a number, zero or negative is a programming error, never "no limit"
+  for (const v of [undefined, 0n, -1n, 2000, '2000']) assert.throws(() => evaluateTwap(snap(), { ...P, minHarmonicMeanLiquidity: v }), e => e.code === 'BAD_PARAMETER', String(v))
+})
+
+test('harmonic mean liquidity is compared exactly (BigInt), including values beyond Number precision', () => {
+  const big = 2n ** 100n
+  const p = { ...P, minHarmonicMeanLiquidity: big }
+  assert.equal(evaluateTwap(snap({ harmonicMeanLiquidity: big }), p).harmonicMeanLiquidity, String(big))
+  rejects('INSUFFICIENT_HARMONIC_MEAN_LIQUIDITY', snap({ harmonicMeanLiquidity: big - 1n }), p) // differs from the floor by 1, invisible to a float
+})
+
+test('current liquidity and harmonic mean liquidity are enforced independently', () => {
+  // deep history but drained right now: current liquidity alone rejects
+  rejects('INSUFFICIENT_POOL_LIQUIDITY', snap({ liquidity: 999n, harmonicMeanLiquidity: 4000000n }))
+  // deep right now (e.g. liquidity just added) but historically thin: harmonic mean alone rejects
+  rejects('INSUFFICIENT_HARMONIC_MEAN_LIQUIDITY', snap({ liquidity: 5000000n, harmonicMeanLiquidity: 1999n }))
+  // one passing never satisfies the other, in either direction and with either floor swapped
+  rejects('INSUFFICIENT_POOL_LIQUIDITY', snap({ liquidity: 1500n, harmonicMeanLiquidity: 4000000n }), { ...P, minPoolLiquidity: 2000n, minHarmonicMeanLiquidity: 1000n })
+  assert.equal(evaluateTwap(snap({ liquidity: 1500n, harmonicMeanLiquidity: 2500n }), { ...P, minPoolLiquidity: 1000n, minHarmonicMeanLiquidity: 2000n }).tick, 13826)
+  // a missing/zero current liquidity is not rescued by a healthy harmonic mean
+  rejects('INSUFFICIENT_POOL_LIQUIDITY', snap({ liquidity: 0n }))
+  rejects('INSUFFICIENT_POOL_LIQUIDITY', snap({ liquidity: undefined }))
+})
+
+test('freshness boundaries: newest observation age is inclusive at the limit and exact around it', () => {
+  const at = age => snap({ nowSec: 1796893774 + age })
+  assert.equal(evaluateTwap(at(0), P).newestAgeSec, 0) // observed in the same second as chain time
+  assert.equal(evaluateTwap(at(MAXAGE - 1), P).newestAgeSec, MAXAGE - 1)
+  assert.equal(evaluateTwap(at(MAXAGE), P).newestAgeSec, MAXAGE) // exactly the limit passes
+  rejects('STALE_NEWEST_OBSERVATION', at(MAXAGE + 1)) // one second beyond fails
+  rejects('OBSERVATION_IN_FUTURE', at(-1)) // newest observation one second after chain time
+  // maxNewestAgeSec equal to lookbackSec is the loosest allowed; anything above is a parameter error
+  const loose = { ...P, maxNewestAgeSec: LOOK }
+  assert.equal(evaluateTwap(snap({ nowSec: 1796893774 + LOOK }), { ...loose }).newestAgeSec, LOOK)
+  assert.throws(() => evaluateTwap(snap(), { ...P, maxNewestAgeSec: LOOK + 1 }), e => e.code === 'BAD_PARAMETER')
+  // 'a quiet pool': the newest observation is old, so a perfectly valid-looking carried-forward TWAP must not pass
+  rejects('STALE_NEWEST_OBSERVATION', snap({ nowSec: 1796893774 + 5000 }))
+})
+
+test('coverage boundaries: oldest initialized observation may equal the target but not follow it', () => {
+  const target = NOW - LOOK // 1796892282
+  const withOldest = t => snap({ observations: [obs(0, t), obs(1, 1796893000), obs(2, 1796893774), ...unusedSlots(3)] })
+  assert.equal(evaluateTwap(withOldest(target), P).oldestTimestamp, target) // exactly at the target is covered
+  assert.equal(evaluateTwap(withOldest(target - 1), P).oldestTimestamp, target - 1)
+  rejects('INSUFFICIENT_HISTORY', withOldest(target + 1)) // one second short
+})
+
+test('coverage: uninitialized slots (timestamp 1, or any timestamp) never count as history, and cardinalityNext is not history', () => {
+  // only one real observation; everything else is uninitialized padding with old-looking timestamps that would "cover" the target
+  const onlyNew = snap({ observations: [obs(0, 1, 0n, false), obs(1, 1, 0n, false), obs(2, 1796893774), ...unusedSlots(3)] })
+  rejects('INSUFFICIENT_HISTORY', onlyNew)
+  // an uninitialized slot carrying a plausible old timestamp is skipped, not trusted
+  const fakeOld = snap({ observations: [obs(0, 1796000000, 7n, false), obs(1, 1796893000), obs(2, 1796893774), ...unusedSlots(3)] })
+  rejects('INSUFFICIENT_HISTORY', fakeOld)
+  // a cursor slot that is uninitialized can never be the newest observation, even if an older slot is fresh enough
+  rejects('NEWEST_OBSERVATION_MISSING', snap({ observations: [obs(0, 1796880000), obs(1, 1796893700), obs(2, 1796893774, 0n, false), ...unusedSlots(3)] }))
+  // an initialized slot that is NOT the cursor slot is never accepted as the newest observation
+  rejects('NEWEST_OBSERVATION_MISSING', snap({ index: 1, observations: [obs(0, 1796893774), obs(1, 1, 0n, false), obs(2, 1796880000), ...unusedSlots(3)] }))
+})
+
+test('a valid Observe/OracleConsult result never bypasses a failed freshness or coverage check', () => {
+  // Observe and OracleConsult agree (tick 13826) and liquidity is healthy in every case below; the observation checks still decide.
+  const consistent = o => snap({ cumulatives: [54974148580n, 54999035380n], consultTick: 13826, liquidity: 9n ** 30n, harmonicMeanLiquidity: 9n ** 30n, ...o })
+  rejects('STALE_NEWEST_OBSERVATION', consistent({ nowSec: NOW + 3000 }))
+  rejects('INSUFFICIENT_HISTORY', consistent({ observations: [obs(0, 1796893000), obs(1, 1796893774), ...unusedSlots(2)], index: 1 }))
+  rejects('NEWEST_OBSERVATION_MISSING', consistent({ observations: [obs(0, 1796880000), obs(1, 1796889369)] }))
+  rejects('OBSERVATIONS_MISORDERED', consistent({ observations: [obs(0, 1796880000), obs(1, 1796894000), obs(2, 1796893774), ...unusedSlots(3)] }))
+  // and the observation failure is reported first even when the consult data is ALSO wrong: coverage is not a late afterthought
+  rejects('STALE_NEWEST_OBSERVATION', consistent({ nowSec: NOW + 3000, consultTick: 1, liquidity: 0n, harmonicMeanLiquidity: 0n }))
+  rejects('INSUFFICIENT_HISTORY', consistent({ observations: [obs(0, 1796893000), obs(1, 1796893774), ...unusedSlots(2)], index: 1, consultTick: 1, harmonicMeanLiquidity: 0n }))
+})
+
 // ---- integration with the existing decision logic (jump limit, bounds, reporter and quorum safeguards) ----
 const T = 'gno.land/r/gnoswap/gns.GNS', ME = 'g1reporter'
-const asset = { marketId: 1, tokenKey: T, source: 'onchain-twap', decimals: 6, minPrice: '100000000000', maxPrice: '900000000000', minChangeBps: 50, pool: { path: `${WUGNOT_KEY}:${T}:3000`, lookbackSec: LOOK, maxNewestAgeSec: MAXAGE, minPoolLiquidity: '1000', maxSpotDivergenceTicks: 50 } }
+const asset = { marketId: 1, tokenKey: T, source: 'onchain-twap', decimals: 6, minPrice: '100000000000', maxPrice: '900000000000', minChangeBps: 50, pool: { path: `${WUGNOT_KEY}:${T}:3000`, lookbackSec: LOOK, maxNewestAgeSec: MAXAGE, minPoolLiquidity: '1000', minHarmonicMeanLiquidity: '2000', maxSpotDivergenceTicks: 50 } }
 const cfg = { assets: [asset], reporter: ME, chainId: 'dev', dryRun: true, maxSeriesAgeSec: 15300, maxBlockAgeSec: 120, runIntervalBlocks: 100n, maxMarketPriceAgeBlocks: 720n, maxMarketJumpBps: 2000n, requireSoleReporter: true }
 const market = (o = {}, c = {}) => ({ id: 1, path: T, cfg: { collateralDecimals: 6n, maxPriceAgeBlocks: 600n, maxPriceJumpBps: 1000n, ...c }, oracle: { hasPrice: false, price: null, priceHeight: null, tripped: false, minQuorum: 1n, ...o } })
 const oracle = (price = null, height = null, reporter = ME) => ({ reporters: [{ reporter, price, height, fresh: null }] })
@@ -166,6 +250,21 @@ const wire = (over = {}) => {
   const http = { fetchFn: async () => { calls.api++; throw new Error('the API must not be contacted') }, retries: 0 }
   return { calls, chain, signer, http }
 }
+
+test('shadow-mode log carries current and harmonic mean liquidity under unambiguous names', async () => {
+  const { chain, signer, http } = wire()
+  const logs = []
+  await run({ cfg: { ...cfg, dryRun: true }, chain, signer, http, log: l => logs.push(l), now: () => NOW * 1000 })
+  assert.deepEqual([logs[0].currentLiquidityRaw, logs[0].harmonicMeanLiquidityRaw], ['5000000', '4000000'])
+  assert.equal('liquidityRaw' in logs[0], false)
+})
+
+test('a pool below the harmonic mean floor never reaches the signer, even with dryRun off', async () => {
+  const { calls, chain, signer, http } = wire({ poolSnapshot: async () => snap({ harmonicMeanLiquidity: 1999n }) })
+  const logs = []
+  const sum = await run({ cfg: { ...cfg, dryRun: false }, chain, signer, http, log: l => logs.push(l), now: () => NOW * 1000 })
+  assert.deepEqual([sum.errors, logs[0].reason, calls.submit], [1, 'INSUFFICIENT_HARMONIC_MEAN_LIQUIDITY', 0])
+})
 
 test('shadow mode never submits and never contacts the mainnet API', async () => {
   const { calls, chain, signer, http } = wire()
@@ -221,7 +320,7 @@ test('a rejected TWAP never reaches the signer, even with dryRun off', async () 
 const pol = { meaning: 'raw pool liquidity L', evidence: 'https://example/evidence', verifiedBy: 'op', verifiedAt: '2026-12-10' }
 const ver = { tokenKey: T, decimals: 6, marketCollateralMatches: true, intendedAsset: 'GNS', checkedBy: 'op', checkedAt: '2026-12-10' }
 const good = () => ({ enabled: true, source: 'onchain-twap', tokenKey: T, marketId: 1, decimals: 6, minPrice: '1', maxPrice: '2', minChangeBps: 50, onyxVerification: { ...ver },
-  pool: { path: `${WUGNOT_KEY}:${T}:3000`, lookbackSec: 1800, maxNewestAgeSec: 900, minPoolLiquidity: '1000', maxSpotDivergenceTicks: 50, policy: { ...pol } } })
+  pool: { path: `${WUGNOT_KEY}:${T}:3000`, lookbackSec: 1800, maxNewestAgeSec: 900, minPoolLiquidity: '1000', minHarmonicMeanLiquidity: '2000', maxSpotDivergenceTicks: 50, policy: { ...pol } } })
 const env = { CHAIN_ID: 'onyx-1', RPC_URL: 'u', REALM: 'r', REPORTER_ADDRESS: 'g1' }
 const load = (a, e = env) => loadConfig(e, () => JSON.stringify({ assets: [a] }))
 
@@ -240,6 +339,9 @@ test('config fails closed for on-chain TWAP assets', () => {
   bad(a => { a.pool.maxNewestAgeSec = 3600 }, /maxNewestAgeSec <= lookbackSec/)
   bad(a => { a.pool.minPoolLiquidity = '0' }, /minPoolLiquidity/)
   bad(a => { a.pool.minPoolLiquidity = undefined }, /minPoolLiquidity/)
+  // the historical harmonic mean floor is its own required setting; it is never defaulted from, or confused with, minPoolLiquidity
+  for (const v of [undefined, null, '0', '-5', '1.5', '', 'abc', 2000, ' 2000']) bad(a => { a.pool.minHarmonicMeanLiquidity = v }, /minHarmonicMeanLiquidity/)
+  bad(a => { delete a.pool.minHarmonicMeanLiquidity }, /minHarmonicMeanLiquidity/)
   bad(a => { a.pool.maxSpotDivergenceTicks = undefined }, /maxSpotDivergenceTicks/)
   bad(a => { a.pool.policy = undefined }, /pool\.policy/)
   bad(a => { a.pool.policy.evidence = '' }, /pool\.policy/)

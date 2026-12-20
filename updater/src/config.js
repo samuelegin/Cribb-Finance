@@ -124,7 +124,9 @@ function validatePool(a, text) {
   }
   const posInt = v => Number.isSafeInteger(v) && v > 0
   if (!posInt(p.lookbackSec) || !posInt(p.maxNewestAgeSec) || p.maxNewestAgeSec > p.lookbackSec) throw new Error(`${tk}: pool.lookbackSec and pool.maxNewestAgeSec must be positive integers with maxNewestAgeSec <= lookbackSec`)
-  if (typeof p.minPoolLiquidity !== 'string' || !/^[1-9]\d*$/.test(p.minPoolLiquidity)) throw new Error(`${tk}: pool.minPoolLiquidity must be a positive integer string (raw GnoSwap pool liquidity)`)
+  if (typeof p.minPoolLiquidity !== 'string' || !/^[1-9]\d*$/.test(p.minPoolLiquidity)) throw new Error(`${tk}: pool.minPoolLiquidity must be a positive integer string (raw GnoSwap CURRENT pool liquidity, GetLiquidity)`)
+  // Historical harmonic mean liquidity (OracleConsult) is a different quantity from current liquidity (GetLiquidity) and has its own floor.
+  if (typeof p.minHarmonicMeanLiquidity !== 'string' || !/^[1-9]\d*$/.test(p.minHarmonicMeanLiquidity)) throw new Error(`${tk}: pool.minHarmonicMeanLiquidity must be a positive integer string (raw GnoSwap harmonic mean liquidity over lookbackSec; a separate floor from minPoolLiquidity)`)
   if (!Number.isSafeInteger(p.maxSpotDivergenceTicks) || p.maxSpotDivergenceTicks < 0) throw new Error(`${tk}: pool.maxSpotDivergenceTicks must be an integer >= 0 (1 tick = 0.01%)`)
   const pol = p.policy
   if (!pol || !['meaning', 'evidence', 'verifiedBy', 'verifiedAt'].every(k => text(pol[k]))) throw new Error(`${tk}: pool.policy (meaning, evidence, verifiedBy, verifiedAt) must document why these thresholds are safe`)

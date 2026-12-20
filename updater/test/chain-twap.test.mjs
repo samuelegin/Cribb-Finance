@@ -219,8 +219,9 @@ test('poolSnapshot verifies live pool metadata and assembles the captured snapsh
   ])
 
   assert.equal(snap.consultTick, 13826)
-  assert.equal(snap.liquidity, 20023203921n)
-  assert.equal(calls.length, 109)
+  assert.equal(snap.liquidity, 20023203921n) // CURRENT liquidity (GetLiquidity)
+  assert.equal(snap.harmonicMeanLiquidity, 20023203921n) // HISTORICAL harmonic mean liquidity (OracleConsult), carried separately
+  assert.equal(calls.length, 110) // 109 reads + the closing GetLiquidity re-read
 })
 
 test('poolSnapshot rejects a missing pool', async () => {
@@ -263,4 +264,93 @@ test('poolSnapshot rejects a missing pool', async () => {
     ),
     e => e.code === 'POOL_NOT_FOUND',
   )
+})
+
+// ---- harmonic mean liquidity, observation reads and mid-read change detection (deterministic mocked RPC) ----
+const PATH = 'gno.land/r/gnoland/wugnot.wugnot:gno.land/r/gnoswap/gns.GNS:3000'
+const raw = name => readFileSync(new URL(`./fixtures/onyx-pool/${name}.txt`, import.meta.url), 'utf8').replace(/^height: 0\r?\ndata: /, '').trim()
+const ok = text => ({ ok: true, json: async () => ({ jsonrpc: '2.0', id: 1, result: { response: { ResponseBase: { Error: null, Data: Buffer.from(text, 'utf8').toString('base64') } } } }) })
+
+// `over` replaces responses by name; a function value receives the 1-based call number of that getter.
+async function mockSnapshot(over = {}) {
+  const { makeChain } = await import('../src/chain.js')
+  const base = {
+    exists: '(true bool)\n(undefined)', token0: '("gno.land/r/gnoland/wugnot.wugnot" string)\n(undefined)', token1: '("gno.land/r/gnoswap/gns.GNS" string)\n(undefined)',
+    fee: '(3000 uint32)\n(undefined)', slot0: raw('slot0'), observe: raw('observe_1800_0'), consult: raw('consult_1800'), liquidity: raw('liquidity'),
+  }
+  const r = { ...base, ...over }
+  const n = {}, reads = []
+  const pick = (name, input) => { n[name] = (n[name] || 0) + 1; const v = r[name]; return typeof v === 'function' ? v(n[name], input) : v }
+  const fetchFn = async (_u, o) => {
+    const input = Buffer.from(JSON.parse(o.body).params.data, 'base64').toString('utf8')
+    if (input.includes('.ExistsPoolPath(')) return ok(pick('exists', input))
+    if (input.includes('.GetToken0Path(')) return ok(pick('token0', input))
+    if (input.includes('.GetToken1Path(')) return ok(pick('token1', input))
+    if (input.includes('.GetFee(')) return ok(pick('fee', input))
+    if (input.includes('.GetSlot0(')) return ok(pick('slot0', input))
+    if (input.includes('.GetObservationAt(')) { const i = Number(input.match(/,\s*(\d+)\)$/)[1]); reads.push(i); return ok(raw(`observation_${Math.min(i, 3)}`)) }
+    if (input.includes('.Observe(')) return ok(pick('observe', input))
+    if (input.includes('.OracleConsult(')) return ok(pick('consult', input))
+    if (input.includes('.GetLiquidity(')) return ok(pick('liquidity', input))
+    assert.fail(`Unexpected RPC query: ${input}`)
+  }
+  const chain = makeChain({ rpcUrl: 'http://mock', realm: 'r', http: { fetchFn, retries: 0 } })
+  return { chain, reads, snapshot: () => chain.poolSnapshot({ path: PATH, lookbackSec: 1800 }, { nowSec: 1796894082, lookbackSec: 1800 }) }
+}
+
+test('poolSnapshot carries OracleConsult harmonic mean liquidity separately from current liquidity', async () => {
+  const consult = '(13826 int32)\n("7777" string)\n(undefined)' // deliberately different from GetLiquidity (20023203921)
+  const { snapshot } = await mockSnapshot({ consult })
+  const s = await snapshot()
+  assert.equal(s.harmonicMeanLiquidity, 7777n)
+  assert.equal(s.liquidity, 20023203921n)
+  assert.equal(s.consultTick, 13826)
+})
+
+test('OracleConsult parser: zero parses (rejected later by evaluateTwap), negative or missing harmonic mean liquidity is malformed', () => {
+  assert.equal(parsePoolConsult('(13826 int32)\n("0" string)\n(undefined)').harmonicMeanLiquidity, 0n)
+  for (const bad of ['(13826 int32)\n("-5" string)\n(undefined)', '(13826 int32)\n(undefined)', '(13826 int32)\n("abc" string)\n(undefined)', '(13826 int32)\n(5 uint64)\n(undefined)', '(13826 int32)\n("" string)\n(undefined)'])
+    assert.throws(() => parsePoolConsult(bad), e => e.code === 'BAD_POOL_QEVAL', bad)
+})
+
+test('UNITS (captured Onyx fixtures): harmonic mean liquidity is raw pool liquidity L, the same unit as GetLiquidity', () => {
+  // GnoSwap/Uniswap-style definition: HML = secondsAgo * 2^128 / (secondsPerLiquidityCumulativeX128[now] - [secondsAgo ago]).
+  // Reproducing the OracleConsult value from the Observe data proves the unit; it is evidence, not a runtime check (same data, same pool).
+  const { secondsPerLiquidity } = parsePoolObserve(fixture('observe_1800_0'))
+  const hml = (1800n * (1n << 128n)) / (secondsPerLiquidity[1] - secondsPerLiquidity[0])
+  assert.equal(hml, parsePoolConsult(fixture('consult_1800')).harmonicMeanLiquidity)
+  assert.equal(hml, parsePoolLiquidity(fixture('liquidity'))) // equal here only because liquidity was constant over the window
+})
+
+test('observation reads stop at cardinality: cardinalityNext is reserved capacity, never history', async () => {
+  const slot0 = raw('slot0').replace('(100 uint16),(100 uint16)}', '(100 uint16),(500 uint16)}')
+  assert.equal(parsePoolSlot0(slot0).cardinalityNext, 500)
+  const { snapshot, reads } = await mockSnapshot({ slot0 })
+  const s = await snapshot()
+  assert.equal(reads.length, 100)
+  assert.equal(Math.max(...reads), 99)
+  assert.equal(s.cardinality, 100)
+  assert.equal(s.observations.length, 100)
+  // malformed: cardinalityNext below cardinality is refused outright
+  assert.throws(() => parsePoolSlot0(raw('slot0').replace('(100 uint16),(100 uint16)}', '(100 uint16),(50 uint16)}')), e => e.code === 'BAD_POOL_QEVAL')
+})
+
+test('poolSnapshot fails closed when the pool is locked or Slot0 changes while it is being read', async () => {
+  const slot0 = raw('slot0')
+  const moved = slot0.replace('(13826 int32)', '(13827 int32)')
+  const newObs = slot0.replace('(2 uint16),(100 uint16)', '(3 uint16),(100 uint16)')
+  for (const [label, second] of [['tick', moved], ['observation index', newObs]]) {
+    const { snapshot } = await mockSnapshot({ slot0: n => (n === 1 ? slot0 : second) })
+    await assert.rejects(snapshot(), e => e.code === 'POOL_CHANGED_DURING_READ', label)
+  }
+  const locked = slot0.replace('(true bool)', '(false bool)')
+  await assert.rejects((await mockSnapshot({ slot0: locked })).snapshot(), e => e.code === 'POOL_LOCKED')
+  await assert.rejects((await mockSnapshot({ slot0: n => (n === 1 ? slot0 : locked) })).snapshot(), e => e.code === 'POOL_LOCKED')
+})
+
+test('poolSnapshot fails closed when current liquidity changes while it is being read', async () => {
+  const { snapshot } = await mockSnapshot({ liquidity: n => (n === 1 ? '("20023203921" string)\n(undefined)' : '("20023203922" string)\n(undefined)') })
+  await assert.rejects(snapshot(), e => e.code === 'POOL_CHANGED_DURING_READ' && /liquidity/.test(e.message))
+  // unchanged liquidity passes
+  assert.equal((await (await mockSnapshot()).snapshot()).liquidity, 20023203921n)
 })

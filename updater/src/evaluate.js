@@ -54,7 +54,7 @@ export function evaluate({ asset, quote, prices, twap, market, oracle, height, r
     if (typeof asset.pool?.path !== 'string' || !asset.pool.path.startsWith(`${WUGNOT_KEY}:${asset.tokenKey}:`)) throw new Reject('TOKEN_MISMATCH', 'pool does not pair wugnot with the market collateral')
     if (twap.token1Decimals !== Number(market.cfg.collateralDecimals)) throw new Reject('DECIMALS_MISMATCH', 'twap conversion decimals')
     price = twap.price
-    src = { liquidityRaw: twap.liquidity, seriesAgeSec: twap.newestAgeSec, twapTick: twap.tick, spotTick: twap.spotTick, observationsInWindow: twap.observationsInWindow }
+    src = { currentLiquidityRaw: twap.currentLiquidity, harmonicMeanLiquidityRaw: twap.harmonicMeanLiquidity, seriesAgeSec: twap.newestAgeSec, twapTick: twap.tick, spotTick: twap.spotTick, observationsInWindow: twap.observationsInWindow }
   } else {
     const t = checkEntry(prices.get(asset.sourcePath), asset.sourcePath, asset.minLiquidity, cfg, now)
     const q = checkEntry(prices.get(quote.sourcePath), quote.sourcePath, quote.minLiquidity, cfg, now)

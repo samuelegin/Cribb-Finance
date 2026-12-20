@@ -11,7 +11,7 @@ import { run } from '../src/run.js'
 const REALM = 'gno.land/r/g1faxqz4h5ydulcswfjpykka8umdemmcgj006slm/cribb'
 const TOK = 'gno.land/r/example/tok.TOK', REP = 'g1mainnetreporter'
 const policy = { meaning: 'm', evidence: 'https://e', verifiedBy: 'op', verifiedAt: '2026-12-13' }
-const pool = { path: `${WUGNOT_KEY}:${TOK}:3000`, lookbackSec: 1800, maxNewestAgeSec: 900, minPoolLiquidity: '1000', maxSpotDivergenceTicks: 50, policy }
+const pool = { path: `${WUGNOT_KEY}:${TOK}:3000`, lookbackSec: 1800, maxNewestAgeSec: 900, minPoolLiquidity: '1000', minHarmonicMeanLiquidity: '2000', maxSpotDivergenceTicks: 50, policy }
 const mver = { chainId: 'gnoland-1', realm: REALM, poolRealm: POOL_REALM, reporter: REP, tokenKey: TOK, decimals: 6, marketId: 1, marketCollateralMatches: true, intendedAsset: 'TOK', checkedBy: 'op', checkedAt: '2026-12-13' }
 const masset = (o = {}) => ({ enabled: true, network: 'gnoland-1', source: 'onchain-twap', tokenKey: TOK, marketId: 1, decimals: 6, minChangeBps: 50, minPrice: '1', maxPrice: '99999999999999', pool, mainnetVerification: mver, ...o })
 const mfile = (assets = [masset()], o = {}) => JSON.stringify({ network: 'gnoland-1', realm: REALM, assets, ...o })
@@ -118,6 +118,34 @@ test('shipped files: both networks idle out of the box, and each is bound to its
   assert.ok(!('onyxVerification' in m.assets[0]))
 })
 
+test('shipped files: every pool threshold, including the harmonic mean liquidity floor, is unset (a human decision), in both networks', () => {
+  for (const f of ['assets.json', 'assets.mainnet.json']) {
+    const file = JSON.parse(readFileSync(new URL(`../${f}`, import.meta.url), 'utf8'))
+    const pools = file.assets.filter(a => a.pool).map(a => a.pool)
+    assert.ok(pools.length >= 1, `${f}: has a pool template`)
+    for (const p of pools) {
+      assert.ok('minHarmonicMeanLiquidity' in p, `${f}: minHarmonicMeanLiquidity present`)
+      assert.deepEqual([p.minPoolLiquidity, p.minHarmonicMeanLiquidity, p.maxSpotDivergenceTicks, p.maxNewestAgeSec], [null, null, null, null], f)
+    }
+    assert.ok(file.assets.every(a => a.enabled === false), `${f}: disabled`)
+  }
+})
+test('harmonic mean floor is required identically on Onyx and mainnet, and the two floors are separate settings', () => {
+  const noHml = { ...pool, minHarmonicMeanLiquidity: undefined }
+  assert.throws(() => load(MENV, mfile([masset({ pool: noHml })])), /minHarmonicMeanLiquidity/)
+  assert.throws(() => load(OENV, JSON.stringify({ assets: [{ ...oasset, pool: noHml }] })), /minHarmonicMeanLiquidity/)
+  assert.throws(() => load(MENV, mfile([masset({ pool: { ...pool, minHarmonicMeanLiquidity: '0' } })])), /minHarmonicMeanLiquidity/)
+  // a floor for current liquidity does not stand in for the historical one
+  assert.throws(() => load(MENV, mfile([masset({ pool: { ...pool, minHarmonicMeanLiquidity: null, minPoolLiquidity: '1000' } })])), /minHarmonicMeanLiquidity/)
+  assert.equal(load(MENV, mfile()).assets[0].pool.minHarmonicMeanLiquidity, '2000')
+  assert.equal(load(OENV, JSON.stringify({ assets: [oasset] })).assets[0].pool.minHarmonicMeanLiquidity, '2000')
+})
+test('mainnet dry-run rejects a thin historical pool end to end and still never submits', async () => {
+  const w = wire('gnoland-1'); w.chain.poolSnapshot = async () => ({ ...snap(), harmonicMeanLiquidity: 1n })
+  const { sum, logs } = await go({ ...base, chainId: 'gnoland-1', dryRun: false, mainnetSigningAuthorized: true }, w)
+  assert.deepEqual([sum.errors, w.calls.submit, logs[0].reason], [1, 0, 'INSUFFICIENT_HARMONIC_MEAN_LIQUIDITY'])
+})
+
 test('assertMayBroadcast: dry-run, unknown chain and unauthorized mainnet all refuse; testnets keep the old rule', () => {
   assert.throws(() => assertMayBroadcast({ chainId: 'onyx-1', dryRun: true }), /DRY_RUN/)
   assert.throws(() => assertMayBroadcast({ chainId: 'onyx-1' }), /DRY_RUN/)
@@ -133,8 +161,8 @@ test('assertMayBroadcast: dry-run, unknown chain and unauthorized mainnet all re
 const NOW = 1796894082
 const obs = (index, timestamp, c = 0n, initialized = true) => ({ index, timestamp, tickCumulative: c, initialized })
 const unused = from => Array.from({ length: 100 - from }, (_, i) => obs(from + i, 1, 0n, false))
-const snap = () => ({ nowSec: NOW, spotTick: 13826, index: 2, cardinality: 100, observations: [obs(0, 1796880000), obs(1, 1796889369), obs(2, 1796893774), ...unused(3)], cumulatives: [54974148580n, 54999035380n], consultTick: 13826, liquidity: 5000000n })
-const rasset = { marketId: 1, tokenKey: TOK, source: 'onchain-twap', decimals: 6, minPrice: '100000000000', maxPrice: '900000000000', minChangeBps: 50, pool: { path: `${WUGNOT_KEY}:${TOK}:3000`, lookbackSec: 1800, maxNewestAgeSec: 900, minPoolLiquidity: '1000', maxSpotDivergenceTicks: 50 } }
+const snap = () => ({ nowSec: NOW, spotTick: 13826, index: 2, cardinality: 100, observations: [obs(0, 1796880000), obs(1, 1796889369), obs(2, 1796893774), ...unused(3)], cumulatives: [54974148580n, 54999035380n], consultTick: 13826, liquidity: 5000000n, harmonicMeanLiquidity: 4000000n })
+const rasset = { marketId: 1, tokenKey: TOK, source: 'onchain-twap', decimals: 6, minPrice: '100000000000', maxPrice: '900000000000', minChangeBps: 50, pool: { path: `${WUGNOT_KEY}:${TOK}:3000`, lookbackSec: 1800, maxNewestAgeSec: 900, minPoolLiquidity: '1000', minHarmonicMeanLiquidity: '2000', maxSpotDivergenceTicks: 50 } }
 const base = { assets: [rasset], reporter: 'g1reporter', maxSeriesAgeSec: 15300, maxBlockAgeSec: 120, runIntervalBlocks: 100n, maxMarketPriceAgeBlocks: 720n, maxMarketJumpBps: 2000n, requireSoleReporter: true }
 const market = () => ({ id: 1, path: TOK, cfg: { collateralDecimals: 6n, maxPriceAgeBlocks: 600n, maxPriceJumpBps: 1000n }, oracle: { hasPrice: false, price: null, priceHeight: null, tripped: false, minQuorum: 1n } })
 const oracle = () => ({ reporters: [{ reporter: 'g1reporter', price: null, height: null, fresh: null }] })

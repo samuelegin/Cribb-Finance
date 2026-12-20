@@ -84,19 +84,30 @@ export function checkCoverage({ observations, index, cardinality, nowSec, lookba
 }
 
 /** snap: { nowSec (chain time), spotTick, index, cardinality, observations, cumulatives: [atLookbackAgo, atNow] (BigInt, from
- *  Observe(path, [lookbackSec, 0])), consultTick (OracleConsult(path, lookbackSec)), liquidity (BigInt, GetLiquidity) }
- *  p:    { lookbackSec, maxNewestAgeSec, minPoolLiquidity (BigInt), maxSpotDivergenceTicks, token1Decimals } */
+ *  Observe(path, [lookbackSec, 0])), consultTick (OracleConsult(path, lookbackSec)),
+ *  liquidity (BigInt, GetLiquidity: the pool's CURRENT in-range liquidity),
+ *  harmonicMeanLiquidity (BigInt, OracleConsult's second result: the HISTORICAL time-weighted harmonic mean over the lookback) }
+ *  p:    { lookbackSec, maxNewestAgeSec, minPoolLiquidity (BigInt, floor for CURRENT liquidity), minHarmonicMeanLiquidity (BigInt, floor
+ *        for HISTORICAL harmonic mean liquidity), maxSpotDivergenceTicks, token1Decimals }
+ *  Both liquidity figures are raw pool liquidity L (the same unit, GnoSwap's uint128 liquidity), NOT token amounts, TVL or USD, and
+ *  they are different quantities: current liquidity can be momentarily deep (or drained) while the harmonic mean says otherwise.
+ *  The harmonic mean is dominated by the thinnest moments of the window, so it is the more manipulation-resistant of the two. */
 export function evaluateTwap(snap, p) {
   if (typeof p.minPoolLiquidity !== 'bigint' || p.minPoolLiquidity <= 0n) throw new Reject('BAD_PARAMETER', 'minPoolLiquidity')
+  if (typeof p.minHarmonicMeanLiquidity !== 'bigint' || p.minHarmonicMeanLiquidity <= 0n) throw new Reject('BAD_PARAMETER', 'minHarmonicMeanLiquidity')
   if (!Number.isSafeInteger(p.maxSpotDivergenceTicks) || p.maxSpotDivergenceTicks < 0) throw new Reject('BAD_PARAMETER', 'maxSpotDivergenceTicks')
   const cov = checkCoverage({ observations: snap.observations, index: snap.index, cardinality: snap.cardinality, nowSec: snap.nowSec, lookbackSec: p.lookbackSec, maxNewestAgeSec: p.maxNewestAgeSec })
   if (!Array.isArray(snap.cumulatives) || snap.cumulatives.length !== 2) throw new Reject('BAD_OBSERVATION_DATA', 'Observe must return two cumulative ticks')
   const tick = meanTick(snap.cumulatives[0], snap.cumulatives[1], p.lookbackSec)
   // Same arithmetic over the same observations: catches a wrong query or a changed pool implementation, NOT bad data.
   if (!Number.isSafeInteger(snap.consultTick) || snap.consultTick !== tick) throw new Reject('TWAP_SOURCES_DISAGREE', `Observe-derived ${tick} vs OracleConsult ${snap.consultTick}`)
+  // Historical harmonic mean liquidity (OracleConsult). A missing, malformed, zero or negative value is a data failure, not a low value.
+  if (typeof snap.harmonicMeanLiquidity !== 'bigint' || snap.harmonicMeanLiquidity <= 0n) throw new Reject('INVALID_HARMONIC_MEAN_LIQUIDITY', String(snap.harmonicMeanLiquidity))
+  if (snap.harmonicMeanLiquidity < p.minHarmonicMeanLiquidity) throw new Reject('INSUFFICIENT_HARMONIC_MEAN_LIQUIDITY', `${snap.harmonicMeanLiquidity} < ${p.minHarmonicMeanLiquidity}`)
+  // Current liquidity (GetLiquidity): an independent safeguard, kept exactly as before.
   if (typeof snap.liquidity !== 'bigint' || snap.liquidity <= 0n || snap.liquidity < p.minPoolLiquidity) throw new Reject('INSUFFICIENT_POOL_LIQUIDITY', `${snap.liquidity} < ${p.minPoolLiquidity}`)
   if (!Number.isSafeInteger(snap.spotTick)) throw new Reject('BAD_OBSERVATION_DATA', 'spot tick')
   if (Math.abs(snap.spotTick - tick) > p.maxSpotDivergenceTicks) throw new Reject('TWAP_SPOT_DIVERGENCE', `spot ${snap.spotTick} vs mean ${tick}`)
   const price = priceFromTick(tick, p.token1Decimals)
-  return { price, tick, spotTick: snap.spotTick, token1Decimals: p.token1Decimals, liquidity: String(snap.liquidity), ...cov }
+  return { price, tick, spotTick: snap.spotTick, token1Decimals: p.token1Decimals, currentLiquidity: String(snap.liquidity), harmonicMeanLiquidity: String(snap.harmonicMeanLiquidity), ...cov }
 }

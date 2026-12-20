@@ -259,13 +259,21 @@ export function makeChain({ rpcUrl, realm, http }) {
       const liquidityRaw = await poolQuery(`GetLiquidity(${path})`)
       const liquidity = parsePoolLiquidity(liquidityRaw)
 
-      // Detect visible pool changes during collection. This is not an atomic
-      // snapshot guarantee: ABCI qeval does not expose a verified pinned height.
+      // Detect visible pool changes during collection. This is NOT an atomic snapshot: each qeval below runs against whatever
+      // block is latest when it is served (no verified pinned height), so the reads can span several blocks. A change that
+      // leaves Slot0 and current liquidity identical is not detectable here (see README "Snapshot consistency").
       const finalSlot0Raw = await poolQuery(`GetSlot0(${path})`)
       const finalSlot0 = parsePoolSlot0(finalSlot0Raw)
 
       if (!finalSlot0.unlocked) {
         throw new Reject('POOL_LOCKED', 'pool is locked after snapshot collection')
+      }
+
+      // Current liquidity is not part of Slot0, so it is re-read and compared separately (a mint/burn/swap landing mid-collection
+      // would otherwise go unnoticed). Harmonic mean liquidity is NOT re-compared: it legitimately drifts with block time.
+      const finalLiquidity = parsePoolLiquidity(await poolQuery(`GetLiquidity(${path})`))
+      if (finalLiquidity !== liquidity) {
+        throw new Reject('POOL_CHANGED_DURING_READ', `current liquidity before ${liquidity}; after ${finalLiquidity}`)
       }
 
       if (!samePoolSlot0(slot0, finalSlot0)) {
@@ -286,6 +294,9 @@ export function makeChain({ rpcUrl, realm, http }) {
         observations,
         cumulatives: observed.cumulatives,
         consultTick: consult.tick,
+        // OracleConsult's HISTORICAL harmonic mean liquidity (BigInt) and GetLiquidity's CURRENT liquidity (BigInt, `liquidity`):
+        // same raw unit, different quantities. Both are enforced separately by evaluateTwap.
+        harmonicMeanLiquidity: consult.harmonicMeanLiquidity,
         liquidity,
       }
     },
